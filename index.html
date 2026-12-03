@@ -4575,6 +4575,8 @@ var SAL_SAY = {
   "新加入up": ["1年目からこんなに評価してもらえるとは", "チームに溶け込めたのが大きかったです", "来年も呼んでもらえるならうれしいです", "思ったより打てた1年でした"],
   "新加入": ["来年はもっと試合に出たいです", "まずはレギュラーを目指します", "出番が来たら、必ず結果を出します", "来年が勝負の年です"]
 };
+/* 選手を名指しで決めたコメント（自動のコメントより優先） */
+var SAL_SAY_FIXED = { "木村": "来年もサイトとの二刀流で頑張ります" };
 function salHash(pid) { var h = 0; for (var i = 0; i < pid.length; i++) h = (h * 31 + pid.charCodeAt(i)) >>> 0; return h; }
 function salPick(list, pid, salt) { return list[(salHash(pid) + (salt || 0)) % list.length]; }
 function salaryComment(pid, prev, next, cur, old, team) {
@@ -4632,6 +4634,8 @@ function renderSalaryPage(year) {
   /* コメントはページの中で同じ言い回しが続かないよう順番に配る。ネタがある人は2人に1人をユーモア枠に */
   var sayUsed = {}, jokeN = 0, jokeUsed = {};
   list.forEach(function (x) {
+    var fixed = SAL_SAY_FIXED[playerName(x.pid)];
+    if (fixed) { x.cm.say = fixed; return; }
     var tpl = function (t) { return t.replace(/[0-9.]+/g, "#"); };
     var j = x.cm.jokes.filter(function (t) { return !jokeUsed[tpl(t)]; });
     if (j.length && jokeN++ % 2 === 0) { x.cm.say = j[0]; jokeUsed[tpl(j[0])] = true; return; }
