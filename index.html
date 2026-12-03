@@ -752,6 +752,22 @@ table.stat-table tr.year-total td { border-top: 2px solid var(--border); backgro
 .home-topic { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--border); background: none; color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
 .section-title + .home-topic { border-top: 0; padding-top: 4px; }
 .home-topic-group { cursor: default; }
+/* ホームの一番上：年末の「今年も一年お疲れ様でした！」（12月〜1月だけ） */
+.yearend { position: relative; background: var(--scoreboard-bg); color: #fff; border-radius: 12px; padding: 20px 20px 16px; margin-bottom: 18px; overflow: hidden; }
+.yearend::after { content: ""; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle, rgba(232, 197, 108, 0.28), rgba(232, 197, 108, 0) 70%); pointer-events: none; }
+.ye-close { position: absolute; top: 8px; right: 8px; z-index: 1; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: #B9C4E0; font-size: 18px; line-height: 1; cursor: pointer; }
+.ye-tag { font-size: 12px; color: var(--scoreboard-text-dim); letter-spacing: 0.08em; }
+.ye-title { margin: 4px 0 0; font-size: 20px; font-weight: 700; line-height: 1.4; color: #fff; }
+.ye-record { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; margin-top: 12px; }
+.ye-record .ye-big { font-family: "Oswald", sans-serif; font-size: 34px; font-weight: 700; color: var(--scoreboard-text); line-height: 1; }
+.ye-record small { font-size: 12.5px; color: #B9C4E0; }
+.ye-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.ye-list li { display: flex; gap: 10px; font-size: 13.5px; line-height: 1.55; color: #E9EDF7; overflow-wrap: anywhere; }
+.ye-list .ye-k { flex: 0 0 5.5em; font-size: 12px; font-weight: 700; color: var(--scoreboard-text); padding-top: 1px; }
+.ye-list b { color: #fff; }
+.ye-msg { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--scoreboard-line); font-size: 13.5px; line-height: 1.7; color: #E9EDF7; }
+.ye-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.ye-actions button { flex: 1 1 auto; padding: 8px 12px; border: 1px solid var(--scoreboard-line); border-radius: 8px; background: rgba(255, 255, 255, 0.06); color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
 .ht-rec { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 6px; padding: 7px 10px; border: 0; border-radius: 8px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .ht-rec span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .home-topic .ht-ic { flex: 0 0 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-strong); }
@@ -4157,6 +4173,95 @@ function renderHomeTopics() {
   return '<div class="card"><div class="section-title" style="margin-top:0;">今週のトピック</div>' + items.join("") + "</div>";
 }
 
+/* ---------- ホームの一番上：年末のまとめ「今年も一年お疲れ様でした！」 ----------
+   12月はその年、1月は前の年のシーズンをまとめて出す（結果の入った試合があるときだけ）。
+   ×で閉じるとこの端末ではその年はもう出さない。?yearend=2026 を付けると時期に関係なく表示（確認用） */
+var YEAREND_KEY = "fighters-navi-yearend-closed-";
+function yearEndYear() {
+  var q = /[?&]yearend=(\d{4})/.exec(location.search);
+  if (q) return q[1];
+  var now = new Date(), m = now.getMonth() + 1;
+  if (m === 12) return String(now.getFullYear());
+  if (m === 1) return String(now.getFullYear() - 1);
+  return null;
+}
+function yearEndClosed(year) {
+  if (/[?&]yearend=/.test(location.search)) return false;
+  if (TEST_MODE) return !!(UI.testYearEndClosed && UI.testYearEndClosed[year]);
+  try { return localStorage.getItem(YEAREND_KEY + year) === "1"; } catch (e) { return false; }
+}
+function closeYearEnd(year) {
+  UI.yearEndClosedNow = year;
+  if (TEST_MODE) { UI.testYearEndClosed = UI.testYearEndClosed || {}; UI.testYearEndClosed[year] = true; return; }
+  try { localStorage.setItem(YEAREND_KEY + year, "1"); } catch (e) { /* 覚えられなければこの画面の間だけ */ }
+}
+function renderHomeYearEnd() {
+  var year = yearEndYear();
+  if (!year || UI.yearEndClosedNow === year || yearEndClosed(year)) return "";
+  if (UI.statsYear !== "all" && UI.statsYear !== year) return "";
+  var games = sortGamesByDate(gamesForYear(year).filter(function (g) { return gameResult(g); }));
+  if (!games.length) return "";
+  var rec = computeTeamRecord(games);
+  var rows = [];
+  var row = function (k, html) { rows.push('<li><span class="ye-k">' + k + "</span><span>" + html + "</span></li>"); };
+
+  /* シーズンMVP（活躍点の1位） */
+  var mvp = computeMvpPoints(games)[0];
+  if (mvp) row("MVP", "<b>" + esc(playerName(mvp.pid)) + "</b>　" + esc(mvpLineShort(mvp)));
+
+  /* タイトル：1位の選手（並んだら全員）。全員0のタイトルは出さない */
+  var titles = computeTitleBoards(games).boards.filter(function (b) { return b.leaders.length; }).map(function (b) {
+    var who = b.leaders.length > 3 ? b.leaders.length + "人が並ぶ" : b.leaders.map(function (r) { return esc(playerName(r.pid)); }).join("・");
+    return b.t.name + " <b>" + who + "</b>（" + esc(fmtTitleVal(b.t, b.leaders[0].v)) + "）";
+  });
+  if (titles.length) row("タイトル", titles.join("<br>"));
+
+  /* 最長連勝（引き分けは連勝を止めない）と、いちばん点を取った試合 */
+  var best = null, cur = 0;
+  games.forEach(function (g) { var r = gameResult(g); if (r === "W") { cur++; if (!best || cur > best) best = cur; } else if (r === "L") cur = 0; });
+  if (best >= 2) row("最長連勝", "<b>" + best + "連勝</b>");
+  var big = games.slice().sort(function (a, b) { return gameTotals(b).us - gameTotals(a).us; })[0];
+  if (big) {
+    var bt = gameTotals(big);
+    row("最多得点", "<b>" + bt.us + "点</b>（" + esc(fmtDate(big.date).slice(5)) + " " + esc(big.opponent || "相手") + "戦 " + bt.us + "-" + bt.them + "）");
+  }
+
+  /* 全試合出場（打席か登板が1つでもあれば出場） */
+  var appear = {};
+  games.forEach(function (g) {
+    var inGame = {};
+    (g.batting || []).forEach(function (b) { if (b.playerId && n0(b.ab) + n0(b.bb) + n0(b.hbp) + n0(b.sac) + n0(b.sf) > 0) inGame[b.playerId] = true; });
+    (g.pitching || []).forEach(function (p) { if (p.playerId) inGame[p.playerId] = true; });
+    Object.keys(inGame).forEach(function (pid) { appear[pid] = (appear[pid] || 0) + 1; });
+  });
+  var iron = Object.keys(appear).filter(function (pid) { return appear[pid] === games.length; });
+  if (games.length >= 3 && iron.length) row("全試合出場", "<b>" + iron.map(function (pid) { return esc(playerName(pid)); }).join("・") + "</b>");
+
+  /* 今年達成した記録：珍しい順に3件まで（同じ選手は1件） */
+  var ms = [], msPid = {};
+  games.forEach(function (g) {
+    (computeGameMilestones(g).items || []).forEach(function (it) { ms.push(it); });
+  });
+  ms = ms.sort(function (a, b) { return b.w - a.w; }).filter(function (it) { if (msPid[it.pid]) return false; msPid[it.pid] = true; return true; }).slice(0, 3);
+  if (ms.length) row("記録達成", ms.map(function (it) { return esc(it.text); }).join("<br>"));
+
+  var pctTxt = rec.pct != null ? "勝率" + fmtRate(rec.pct) : "";
+  var msg = rec.w > rec.l ? "勝ち越しのシーズンでした！"
+    : rec.w === rec.l ? "五分の星で走りきったシーズンでした！"
+    : "悔しい試合もありましたが、最後まで全員で戦いきりました！";
+  return '<div class="yearend">'
+    + '<button type="button" class="ye-close" data-action="home-yearend-close" data-year="' + esc(year) + '" aria-label="閉じる">×</button>'
+    + '<div class="ye-tag">' + esc(year) + "年シーズンまとめ</div>"
+    + '<h2 class="ye-title">今年も一年お疲れ様でした！</h2>'
+    + '<div class="ye-record"><span class="ye-big">' + rec.w + "勝" + rec.l + "敗" + (rec.t ? rec.t + "分" : "") + "</span>"
+      + "<small>" + rec.gp + "試合" + (pctTxt ? "　" + pctTxt : "") + "　得点" + rec.rf + "・失点" + rec.ra + "</small></div>"
+    + (rows.length ? '<ul class="ye-list">' + rows.join("") + "</ul>" : "")
+    + '<p class="ye-msg">' + msg + "<br>" + esc(STATE.team.name || "チーム") + "のみなさん、一年間ありがとうございました。来シーズンもよろしくお願いします！</p>"
+    + '<div class="ye-actions"><button type="button" data-action="home-go-titles" data-year="' + esc(year) + '">タイトルを見る ›</button>'
+    + '<button type="button" data-action="mvp-month-games" data-month="' + esc(year) + '">MVPの活躍を見る ›</button></div>'
+    + "</div>";
+}
+
 function renderGamesList() {
   var games = gamesForYear(UI.statsYear).slice().sort(function (a, b) {
     return (b.date || "").localeCompare(a.date || "") || (b._seq || 0) - (a._seq || 0);
@@ -4190,6 +4295,7 @@ function renderGamesList() {
   return '<div class="page-head page-head-stadium"><div><h1>試合一覧</h1></div>'
     + yearSelectHtml()
     + "</div>"
+    + renderHomeYearEnd()
     + renderHomeLatest()
     + renderHomeTopics()
     + body
@@ -9429,6 +9535,10 @@ function onAppClick(e) {
     renderApp();
   } else if (action === "set-detail") {
     setWantDetail(el.getAttribute("data-on") === "1");
+    renderApp();
+  } else if (action === "home-yearend-close") {
+    closeYearEnd(el.getAttribute("data-year"));
+    showToast("まとめを閉じました（この端末では来年の12月にまた出ます）");
     renderApp();
   } else if (action === "home-go-titles") {
     UI.tab = "stats"; UI.statSubtab = "titles"; UI.statsYear = el.getAttribute("data-year") || UI.statsYear;
