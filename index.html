@@ -3968,7 +3968,7 @@ function describeView(v) {
   if (v.tab === "roster") return "選手";
   if (v.tab === "addgame") return "試合を追加";
   if (v.tab === "settings") return "設定";
-  if (v.salaryYear) return "AI GMの年俸査定";
+  if (v.salaryYear) return "AI GMによる" + v.salaryYear + "契約更改";
   if (v.reviewYear) return v.reviewYear + "年の振り返り";
   return "試合一覧";
 }
@@ -4674,7 +4674,7 @@ function renderSalaryPage(year) {
       + '<span class="sal-cm">「' + esc(x.cm.say) + "」</span></span></button>";
   }).join("");
   return head
-    + '<div class="rv-hero"><div class="ye-tag">JOKE PAGE</div><h1>AI GMが考える<br>みんなの年俸</h1>'
+    + '<div class="rv-hero"><div class="ye-tag">JOKE PAGE</div><h1>AI GMによる<br>' + esc(year) + '契約更改</h1>'
     + '<span class="ye-big" style="font-size:34px">' + salFmt(total) + "</span><small>" + esc(Number(year) + 1) + "年の年俸総額（推定・" + list.length + "人）</small></div>"
     + '<div class="card sal-note"><b>※ジョークです。実際のお金は1円も動きません。</b><br>'
     + "1人あたりの人件費を、ホークスと同じにしました。選手会が発表した2026年のホークスの平均年俸8,706万円に、うちの人数をかけた額を総額にしています。<br>"
@@ -4731,7 +4731,7 @@ function renderYearReview(year) {
     + "<small>" + rec.gp + "試合" + (rec.pct != null ? "　勝率" + fmtRate(rec.pct) : "") + "　得点" + rec.rf + "・失点" + rec.ra + "</small>"
     + '<button type="button" class="ye-review" data-action="open-story" data-year="' + esc(year) + '">▶ ストーリーで振り返る</button>'
     + '<button type="button" class="ye-review ye-review-2" data-action="open-story" data-kind="best" data-year="' + esc(year) + '">▶ みんなのベストゲーム編</button>'
-    + '<button type="button" class="ye-review ye-review-2" data-action="open-salary" data-year="' + esc(year) + '">AI GMが考えるみんなの年俸（ジョーク） ›</button></div>';
+    + '<button type="button" class="ye-review ye-review-2" data-action="open-salary" data-year="' + esc(year) + '">AI GMによる' + esc(year) + '契約更改（ジョーク） ›</button></div>';
 
   /* ===== チームの1年 ===== */
   var t = [];
