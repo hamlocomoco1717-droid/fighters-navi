@@ -854,7 +854,7 @@ button.rv-item { cursor: pointer; }
 .sal-diff { font-size: 12.5px; color: var(--ink-muted); } .sal-diff.up { color: var(--win); } .sal-diff.down { color: var(--loss); }
 .sal-st { font-size: 12.5px; color: var(--ink-muted); }
 .sal-cm { font-size: 13px; line-height: 1.6; margin-top: 2px; }
-.sal-cm b { font-size: 11px; color: var(--ink-muted); margin-right: 4px; }
+.sal-react { font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-top: 4px; }
 .bn-field { display: block; width: 100%; max-width: 420px; margin: 0 auto 12px; }
 .bn-table td, .bn-table th { white-space: nowrap; }
 .bn-field text { paint-order: stroke; stroke-linejoin: round; }
@@ -4554,7 +4554,29 @@ function salaryTable(games) {
   rows.forEach(function (r, i) { out[r.pid] = { pay: SAL_MIN + pool * w[i] / sum, r: r }; });
   return out;
 }
-/* コメントは球団（AI GM）から選手への来季の要望。チームの平均と比べて足りないところを1つ、良いところがあれば期待も添える */
+/* 契約更改のリアクションと選手コメント（AIが描くイメージ）。成績に「ネタ」がある人は半分くらいの確率でユーモアのあるコメントにする */
+var SAL_REACT = {
+  "倍増": ["満面の笑みで一発サイン", "提示額を二度見してからサイン"],
+  "大幅アップ": ["笑顔で一発サイン", "小さくガッツポーズしてサイン"],
+  "アップ": ["すんなりサイン", "にこやかにサイン"],
+  "現状維持": ["淡々とサイン", "少し考えてからサイン"],
+  "ダウン": ["苦笑いでサイン", "厳しい表情でサイン"],
+  "減額制限超え": ["保留。いったん持ち帰り", "保留。会見はなし"],
+  "新加入up": ["緊張気味にサイン", "初々しくサイン"],
+  "新加入": ["神妙な顔でサイン", "静かにサイン"]
+};
+var SAL_SAY = {
+  "倍増": ["こんなに上げてもらえるとは思っていませんでした。家族に感謝です", "まだ実感がありません。来年も同じくらいやります", "正直、桁を見間違えたかと思いました", "この額に見合う選手になります"],
+  "大幅アップ": ["評価してもらえてうれしいです。来年はもっと打ちます", "1年間やってきたことが認められました", "思っていたより上でした。来年はもっと上を目指します", "チームが勝てたのが一番。その結果です"],
+  "アップ": ["上げてもらえてありがたいです。来年も同じくらいやります", "ほぼ想定どおりです。来年はもう少し上を", "もう少しいけると思ってましたけど、まあ満足です", "上がったのは素直にうれしいです"],
+  "現状維持": ["妥当だと思います。来年は上げてもらえるように", "可もなく不可もなく、という1年でした", "据え置きは想定内です。来年勝負します", "上がらなかったのは自分の責任です"],
+  "ダウン": ["悔しいですが結果なので。来年取り返します", "数字が全てです。オフはバットを振ります", "この悔しさは来年ぶつけます", "下がったのは仕方ない。来年は上げてもらいます", "今年は自分の年じゃなかった。来年です"],
+  "減額制限超え": ["正直、納得はしていません。少し考えます", "この金額は想定外でした。持ち帰って考えます"],
+  "新加入up": ["1年目からこんなに評価してもらえるとは", "チームに溶け込めたのが大きかったです", "来年も呼んでもらえるならうれしいです", "思ったより打てた1年でした"],
+  "新加入": ["来年はもっと試合に出たいです", "まずはレギュラーを目指します", "出番が来たら、必ず結果を出します", "来年が勝負の年です"]
+};
+function salHash(pid) { var h = 0; for (var i = 0; i < pid.length; i++) h = (h * 31 + pid.charCodeAt(i)) >>> 0; return h; }
+function salPick(list, pid, salt) { return list[(salHash(pid) + (salt || 0)) % list.length]; }
 function salaryComment(pid, prev, next, cur, old, team) {
   var pct = (next - prev) / prev * 100;
   var limit = prev > 10000 ? 40 : 25;
@@ -4564,46 +4586,28 @@ function salaryComment(pid, prev, next, cur, old, team) {
   if (bat && bat.hr) why.push(bat.hr + "本塁打");
   if (bat && bat.rbi) why.push(bat.rbi + "打点");
   if (pit && pit.w) why.push(pit.w + "勝");
-  var tag, cls;
-  if (!old) { tag = "新加入"; cls = next >= prev ? "up" : ""; }
-  else if (pct >= 100) { tag = "倍増"; cls = "up"; }
-  else if (pct >= 30) { tag = "大幅アップ"; cls = "up"; }
-  else if (pct >= 5) { tag = "アップ"; cls = "up"; }
-  else if (pct > -5) { tag = "現状維持"; cls = ""; }
-  else if (-pct <= limit) { tag = "ダウン"; cls = "down"; }
-  else { tag = "減額制限超え"; cls = "down"; }
-  /* 要望：弱いところを1つ */
-  var ask = "";
-  var rt = bat ? battingRates(bat) : null;
+  var tag, cls, key;
+  if (!old) { tag = "新加入"; cls = next >= prev ? "up" : ""; key = cls ? "新加入up" : "新加入"; }
+  else if (pct >= 100) { tag = key = "倍増"; cls = "up"; }
+  else if (pct >= 30) { tag = key = "大幅アップ"; cls = "up"; }
+  else if (pct >= 5) { tag = key = "アップ"; cls = "up"; }
+  else if (pct > -5) { tag = key = "現状維持"; cls = ""; }
+  else if (-pct <= limit) { tag = key = "ダウン"; cls = "down"; }
+  else { tag = key = "減額制限超え"; cls = "down"; }
+  /* ユーモア枠：成績のネタを探す */
+  var avg = bat && bat.ab > 0 ? bat.h / bat.ab : null;
   var gp = Math.max(bat ? bat.g : 0, pit ? pit.g : 0);
-  if (pit && pit.outs >= 9 && team.ra != null) {
-    var ra = pit.r * team.perGame / (pit.outs / 3);
-    if (ra > team.ra * 1.15) ask = "失点を減らしてほしい。四球を1つでも少なく";
-    else if (pit.w === 0) ask = "勝ちのつく投球を見せてほしい";
-  }
-  if (!ask && gp < team.games * 0.4) ask = "まずは試合に出る回数を増やしてほしい";
-  if (!ask && rt && bat.pa >= 10) {
-    if (rt.obp != null && rt.obp < team.obp - 0.03) ask = "出塁率を上げてほしい。四球を選ぶ意識を";
-    else if (bat.so / bat.pa > team.soRate * 1.5 && bat.so >= 3) ask = "三振を減らして、前に飛ばしてほしい";
-    else if (rt.slg != null && rt.slg < team.slg - 0.05) ask = "長打をもう少し増やしてほしい";
-    else if (bat.sb === 0 && rt.obp > team.obp) ask = "塁に出たら次の塁も狙ってほしい";
-  }
-  /* 弱いところがなければ、来季の目標を数字で */
-  if (!ask && bat && bat.pa >= 10) {
-    if (bat.hr > 0) ask = (bat.hr + 2) + "本塁打を目標に";
-    else if (bat.rbi > 0) ask = (bat.rbi + 5) + "打点を目標に";
-    else ask = "初本塁打を見せてほしい";
-  }
-  var praise = "";
-  if (tag === "倍増" || tag === "大幅アップ") praise = "来季もチームの中心として引っ張ってほしい";
-  else if (tag === "アップ" || (tag === "新加入" && cls === "up")) praise = "この調子を来季も続けてほしい";
-  else if (tag === "減額制限超え") praise = "減額制限（" + limit + "%）を超える提示になったが、復活を信じている";
-  else if (tag === "ダウン") praise = "来季は巻き返しを期待している";
-  else if (tag === "現状維持") praise = "もう一段上の数字を期待している";
-  var fewGames = ask.indexOf("試合に出る") >= 0;
-  if (fewGames && cls === "up") praise = "出た試合ではしっかり結果を残した";
-  var req = [praise, ask].filter(Boolean).join("。");
-  return { tag: tag, cls: cls, stats: why.slice(0, 3).join("・"), text: req || "来季も期待している" };
+  var jokes = [];
+  if (tag === "減額制限超え") jokes.push("代理人？ 今から探します");
+  if (bat && bat.hbp >= 2) jokes.push("死球" + bat.hbp + "個の分は、体で稼いだので上乗せしてほしいです");
+  if (bat && bat.pa >= 10 && bat.so / bat.pa > team.soRate * 1.5 && bat.so >= 3) jokes.push("三振" + bat.so + "個は、振らなきゃ始まらないので");
+  if (avg != null && avg >= 0.5 && bat.ab >= 10) jokes.push("打率" + fmtRate(avg) + "？ 来年は6割いきます（笑）");
+  if (bat && bat.hr >= 3) jokes.push("ホームランの打ち方、そろそろ人に教えられます");
+  if (pit && pit.w >= 3) jokes.push(pit.w + "勝は打線のおかげ。みんなに焼肉おごります");
+  if (gp > 0 && gp < team.games * 0.4 && cls === "up") jokes.push("出た試合だけ見てもらえたなら、来年も少なめで（笑）");
+  if (avg === 0 && bat.ab >= 3) jokes.push("来年は1本打ちます。それだけです");
+  if (bat && bat.sb >= 5) jokes.push("走った分、足代も入れてほしいです");
+  return { tag: tag, cls: cls, key: key, jokes: jokes, stats: why.slice(0, 3).join("・"), react: salPick(SAL_REACT[key], pid) };
 }
 function renderSalaryPage(year) {
   var head = '<div class="page-head"><div><button class="link-btn" data-action="close-salary">← ' + esc(year) + "年の振り返りへ戻る</button></div></div>";
@@ -4625,6 +4629,15 @@ function renderSalaryPage(year) {
     var cm = salaryComment(pid, prev, next, { bat: bat.get(pid), pit: pit.get(pid) }, before[pid] ? { bat: pbat.get(pid) } : null, team);
     return { pid: pid, prev: prev, next: next, cm: cm, isNew: !before[pid] };
   }).sort(function (a, b) { return b.next - a.next; });
+  /* コメントはページの中で同じ言い回しが続かないよう順番に配る。ネタがある人は2人に1人をユーモア枠に */
+  var sayUsed = {}, jokeN = 0, jokeUsed = {};
+  list.forEach(function (x) {
+    var tpl = function (t) { return t.replace(/[0-9.]+/g, "#"); };
+    var j = x.cm.jokes.filter(function (t) { return !jokeUsed[tpl(t)]; });
+    if (j.length && jokeN++ % 2 === 0) { x.cm.say = j[0]; jokeUsed[tpl(j[0])] = true; return; }
+    var pool = SAL_SAY[x.cm.key], k = sayUsed[x.cm.key] || 0;
+    x.cm.say = pool[k % pool.length]; sayUsed[x.cm.key] = k + 1;
+  });
   var total = list.reduce(function (a, x) { return a + x.next; }, 0);
   var cards = list.map(function (x, i) {
     var diff = x.next - x.prev, pct = Math.round(diff / x.prev * 100);
@@ -4634,7 +4647,8 @@ function renderSalaryPage(year) {
       + '<span class="sal-pay">' + salFmt(x.next) + "</span>"
       + '<span class="sal-diff ' + (diff >= 0 ? "up" : "down") + '">' + (x.isNew ? "今季 " + salFmt(x.prev) + "（新加入扱い）" : "今季 " + salFmt(x.prev) + " から　" + (diff >= 0 ? "▲" : "▼") + salFmt(Math.abs(diff)) + "（" + (pct >= 0 ? "+" : "") + pct + "%）") + "</span>"
       + (x.cm.stats ? '<span class="sal-st">' + esc(x.cm.stats) + "</span>" : "")
-      + '<span class="sal-cm"><b>球団から</b>「' + esc(x.cm.text) + "」</span></span></button>";
+      + '<span class="sal-react">' + esc(x.cm.react) + "</span>"
+      + '<span class="sal-cm">「' + esc(x.cm.say) + "」</span></span></button>";
   }).join("");
   return head
     + '<div class="rv-hero"><div class="ye-tag">JOKE PAGE</div><h1>AI GMが考える<br>みんなの年俸</h1>'
@@ -4642,7 +4656,7 @@ function renderSalaryPage(year) {
     + '<div class="card sal-note"><b>※ジョークです。実際のお金は1円も動きません。</b><br>'
     + "人件費の総額は、ホークスとだいたい同じにしました。選手会が発表した2026年のホークスの平均年俸8,706万円に、支配下の上限70人をかけて約61億円としています。<br>"
     + "この総額を、今年の活躍（塁打・打点・四球・盗塁・投球回・奪三振・勝ち・セーブ、失点は引く、出場1試合ごとに＋1）の比で分けています。昨年（" + esc(prevYear) + "年）の成績も同じ計算にかけて「今季の年俸」とし、そこからのアップ・ダウンを出しています。昨年出ていない人は新加入扱い（今季" + salFmt(SAL_ROOKIE) + "）です。<br>"
-    + "コメントは球団（AI GM）から選手への来季の要望です。<br>"
+    + "サインのときのリアクションと選手コメントは、AIが描いたイメージです。本人の言葉ではありません。<br>"
     + "NPBには「減額制限」があり、今の年俸が1億円を超える人は40%まで、1億円以下の人は25%までしか下げられません。超える提示には選手の同意が必要で、断れば自由契約を選べます。<br>※敬称略</div>"
     + '<div class="card">' + cards + "</div>";
 }
