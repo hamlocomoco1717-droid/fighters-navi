@@ -4380,7 +4380,9 @@ function yearReviewData(year) {
   });
   return { games: games, bat: bat, pit: pit, appear: appear, bestGame: bestGame };
 }
-function rvGameLbl(g) { var t = gameTotals(g); return fmtDate(g.date).slice(5) + " " + (g.opponent || "相手") + "戦 " + t.us + "-" + t.them; }
+/* 試合会場（入力されているときだけ） */
+function rvGround(g) { return g && g.ground ? "（" + g.ground + "）" : ""; }
+function rvGameLbl(g) { var t = gameTotals(g); return fmtDate(g.date).slice(5) + " " + (g.opponent || "相手") + "戦 " + t.us + "-" + t.them + rvGround(g); }
 function rvItem(emoji, label, main, sub, action, attrs) {
   var tag = action ? "button" : "div";
   return "<" + tag + ' class="rv-item"' + (action ? ' type="button" data-action="' + action + '"' + (attrs || "") : "") + ">"
@@ -4497,7 +4499,7 @@ function renderYearReview(year) {
       var pp = (bg.g.pitching || []).filter(function (x) { return x.playerId === pid; })[0];
       var line = [b ? battingSummaryLine(b) : "", pp ? pitchingSummaryLine(pp) : ""].filter(Boolean).join(" / ");
       var abList = rvAtbats(bg.g, pid).map(function (x) { return x.inn + "回 " + x.text; }).join("、");
-      if (line) bestTxt = "今年のベスト：" + esc(fmtDate(bg.g.date).slice(5)) + " " + esc(bg.g.opponent || "相手") + "戦　" + esc(line)
+      if (line) bestTxt = "今年のベスト：" + esc(fmtDate(bg.g.date).slice(5)) + " " + esc(bg.g.opponent || "相手") + "戦" + esc(rvGround(bg.g)) + "　" + esc(line)
         + (abList ? '<br><span class="rv-abs">' + esc(abList) + "</span>" : "");
     }
     return '<button type="button" class="rv-pl" data-action="view-player" data-id="' + esc(pid) + '">'
@@ -4566,14 +4568,14 @@ function buildStorySlides(year, kind) {
   if (streak >= 2) add('<div class="st-kicker">最長連勝は</div><div class="st-big">' + stCount(streak) + '<span class="st-unit">連勝</span></div>');
   var most = games.slice().sort(function (a, b) { return gameTotals(b).us - gameTotals(a).us; })[0], mt = gameTotals(most);
   add('<div class="st-kicker">いちばん点を取った試合</div><div class="st-big">' + stCount(mt.us) + '<span class="st-unit">点</span></div>'
-    + '<div class="st-text">' + esc(fmtDate(most.date).slice(5)) + " " + esc(most.opponent || "相手") + "戦</div>" + '<div class="st-small">' + mt.us + " - " + mt.them + (gameResult(most) === "W" ? " で勝ち" : gameResult(most) === "L" ? " …で負け" : " で引き分け") + "</div>", "shake");
+    + '<div class="st-text">' + esc(fmtDate(most.date).slice(5)) + " " + esc(most.opponent || "相手") + "戦</div>" + '<div class="st-small">' + (most.ground ? esc(most.ground) + "<br>" : "") + mt.us + " - " + mt.them + (gameResult(most) === "W" ? " で勝ち" : gameResult(most) === "L" ? " …で負け" : " で引き分け") + "</div>", "shake");
   var bigThem = null;
   games.forEach(function (g) {
     var theirs = (g.venue === "away" ? (g.innings || {}).bottom : (g.innings || {}).top) || [];
     theirs.forEach(function (v, i) { if (!bigThem || n0(v) > bigThem.v) bigThem = { v: n0(v), i: i, g: g }; });
   });
   if (bigThem && bigThem.v >= 4) add('<div class="st-kicker">忘れたいあの回</div><div class="st-big">' + stCount(bigThem.v) + '<span class="st-unit">失点</span></div>'
-    + '<div class="st-text">' + esc(fmtDate(bigThem.g.date).slice(5)) + " " + esc(bigThem.g.opponent || "相手") + "戦の" + (bigThem.i + 1) + "回</div><div class=\"st-small\">…次いきます</div>");
+    + '<div class="st-text">' + esc(fmtDate(bigThem.g.date).slice(5)) + " " + esc(bigThem.g.opponent || "相手") + "戦の" + (bigThem.i + 1) + "回</div><div class=\"st-small\">" + (bigThem.g.ground ? esc(bigThem.g.ground) + "<br>" : "") + "…次いきます</div>");
   /* 死球王 */
   var hbp = rvTop(D.bat, "hbp", 2);
   if (hbp) add('<div class="st-kicker">死球王</div><div class="st-name">' + (hbp.who.length > 3 ? hbp.names : hbp.who.map(stName).join("<br>")) + '</div><div class="st-text">死球 ' + stCount(hbp.v) + "個</div>"
@@ -4643,7 +4645,8 @@ function buildBestGameSlides(year) {
       return '<li style="animation-delay:' + (1.0 + k * 0.22).toFixed(2) + 's"><span class="st-inn">' + x.inn + "回</span>"
         + '<span class="' + (x.hit ? "st-hit" : "") + '">' + esc(x.text) + "</span></li>";
     }).join("") + "</ul>" : "";
-    add('<div class="st-kicker">' + esc(fmtDate(g.date).slice(5)) + " " + esc(g.opponent || "相手") + "戦　" + gt.us + " - " + gt.them + (r === "W" ? " 勝ち" : r === "L" ? " 負け" : " 引き分け") + "</div>"
+    add('<div class="st-kicker">' + esc(fmtDate(g.date).slice(5)) + " " + esc(g.opponent || "相手") + "戦　" + gt.us + " - " + gt.them + (r === "W" ? " 勝ち" : r === "L" ? " 負け" : " 引き分け")
+      + (g.ground ? '<br><span style="font-weight:500;opacity:.85">' + esc(g.ground) + "</span>" : "") + "</div>"
       + '<div class="st-name st-mvp" style="font-size:50px !important">' + stName(pid) + "</div>"
       + '<div class="st-text">' + esc(l.bat || l.pit) + (l.bat && l.pit ? '<br><span style="font-size:.8em">' + esc(l.pit) + "</span>" : "") + "</div>"
       + abHtml);
