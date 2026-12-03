@@ -4350,7 +4350,7 @@ function renderHomeYearEnd() {
     + (rows.length ? '<ul class="ye-list">' + rows.join("") + "</ul>" : "")
     + '<p class="ye-msg">' + msg + "<br>一年間ありがとうございました。来年もよろしくお願いします！</p>"
     + '<button type="button" class="ye-review" data-action="open-story" data-year="' + esc(year) + '">▶ ' + esc(year) + '年をストーリーで振り返る</button>'
-    + '<button type="button" class="ye-review ye-review-2" data-action="open-review" data-year="' + esc(year) + '">📖 振り返りページを開く（飲み会用） ›</button>'
+    + '<button type="button" class="ye-review ye-review-2" data-action="open-review" data-year="' + esc(year) + '">振り返りページを開く（飲み会用） ›</button>'
     + '<div class="ye-actions"><button type="button" data-action="home-go-titles" data-year="' + esc(year) + '">タイトルを見る ›</button>'
     + '<button type="button" data-action="mvp-month-games" data-month="' + esc(year) + '">MVPの活躍を見る ›</button></div>'
     + "</div>";
@@ -4381,7 +4381,7 @@ function rvGameLbl(g) { var t = gameTotals(g); return fmtDate(g.date).slice(5) +
 function rvItem(emoji, label, main, sub, action, attrs) {
   var tag = action ? "button" : "div";
   return "<" + tag + ' class="rv-item"' + (action ? ' type="button" data-action="' + action + '"' + (attrs || "") : "") + ">"
-    + '<span class="rv-emoji">' + emoji + '</span><span class="rv-body"><div class="rv-label">' + label + '</div><div class="rv-main">' + main + "</div>"
+    + '<span class="rv-body"><div class="rv-label">' + label + '</div><div class="rv-main">' + main + "</div>"
     + (sub ? '<div class="rv-sub">' + sub + "</div>" : "") + "</span>" + (action ? '<span class="ht-go">›</span>' : "") + "</" + tag + ">";
 }
 /* 数の部門：いちばん多い選手（並んだら全員、4人以上は人数で） */
@@ -4424,7 +4424,7 @@ function renderYearReview(year) {
   if (close.length) items.push(rvItem("💦", "1点差で勝った試合", close.length + "試合", close.slice(0, 3).map(function (g) { return esc(rvGameLbl(g)); }).join("<br>")));
   var most = games.slice().sort(function (a, b) { return gameTotals(b).us - gameTotals(a).us; })[0];
   items.push(rvItem("💥", "最多得点", gameTotals(most).us + "点", esc(rvGameLbl(most)), "open-game", ' data-id="' + esc(most.id) + '"'));
-  html += '<div class="rv-sec">⚾ チームの1年</div>' + t.join("") + '<div class="card">' + items.join("") + "</div>";
+  html += '<div class="rv-sec">チームの1年<small>※敬称略</small></div>' + t.join("") + '<div class="card">' + items.join("") + "</div>";
 
   /* ===== 個人表彰 ===== */
   var aw = [];
@@ -4448,7 +4448,7 @@ function renderYearReview(year) {
   games.forEach(function (g) { (computeGameMilestones(g).items || []).forEach(function (it) { ms.push({ it: it, g: g }); }); });
   ms.sort(function (a, b) { return b.it.w - a.it.w; });
   if (ms.length) aw.push(rvItem("🎉", "今年達成した記録（" + ms.length + "件）", "", ms.slice(0, 8).map(function (x) { return esc(x.it.text) + "（" + esc(fmtDate(x.g.date).slice(5)) + "）"; }).join("<br>") + (ms.length > 8 ? "<br>ほか" + (ms.length - 8) + "件" : "")));
-  html += '<div class="rv-sec">🏅 個人表彰</div><div class="card">' + aw.join("") + "</div>";
+  html += '<div class="rv-sec">個人表彰</div><div class="card">' + aw.join("") + "</div>";
 
   /* ===== ネタ・珍記録 ===== */
   var fun = [];
@@ -4473,7 +4473,7 @@ function renderYearReview(year) {
   var losses = games.filter(function (g) { return gameResult(g) === "L"; });
   var worst = losses.slice().sort(function (a, b) { var x = gameTotals(a), y = gameTotals(b); return (y.them - y.us) - (x.them - x.us); })[0];
   if (worst) fun.push(rvItem("🌧️", "いちばん悔しかった試合", esc(rvGameLbl(worst)), "来年はリベンジ！", "open-game", ' data-id="' + esc(worst.id) + '"'));
-  if (fun.length) html += '<div class="rv-sec">😂 ネタ・珍記録<small>飲み会でいじってあげてください</small></div><div class="card">' + fun.join("") + "</div>";
+  if (fun.length) html += '<div class="rv-sec">ネタ・珍記録<small>飲み会でいじってあげてください</small></div><div class="card">' + fun.join("") + "</div>";
 
   /* ===== 一人ひとりの1年 ===== */
   var titlesBy = {};
@@ -4490,10 +4490,10 @@ function renderYearReview(year) {
     if (c && c.sb) st.push("<b>" + c.sb + "</b>盗塁");
     if (p && p.g) st.push("<b>" + p.w + "</b>勝" + p.l + "敗", outsToIpStr(p.outs) + "回");
     var badges = [];
-    if (mvp[0] && mvp[0].pid === pid) badges.push("👑 MVP");
-    (titlesBy[pid] || []).forEach(function (n) { badges.push((TITLE_EMOJI[n] || "🏅") + " " + n); });
-    if (iron.indexOf(pid) >= 0 && games.length >= 3) badges.push("🛡️ 全試合出場");
-    (msBy[pid] || []).slice(0, 2).forEach(function (txt) { badges.push("🎉 " + txt); });
+    if (mvp[0] && mvp[0].pid === pid) badges.push("MVP");
+    (titlesBy[pid] || []).forEach(function (n) { badges.push(n); });
+    if (iron.indexOf(pid) >= 0 && games.length >= 3) badges.push("全試合出場");
+    (msBy[pid] || []).slice(0, 2).forEach(function (txt) { badges.push(txt); });
     var bg = D.bestGame[pid], bestTxt = "";
     if (bg) {
       var b = (bg.g.batting || []).filter(function (x) { return x.playerId === pid && n0(x.ab) + n0(x.bb) + n0(x.hbp) + n0(x.sac) + n0(x.sf) > 0; })[0];
@@ -4508,9 +4508,9 @@ function renderYearReview(year) {
       + (bestTxt ? '<div class="rv-pl-best">' + bestTxt + "</div>" : "")
       + "</button>";
   }).join("");
-  html += '<div class="rv-sec">👥 一人ひとりの1年<small>出場の多い順。押すと選手ページを開きます</small></div><div class="rv-players">' + cards + "</div>";
+  html += '<div class="rv-sec">一人ひとりの1年<small>出場の多い順。押すと選手ページを開きます</small></div><div class="rv-players">' + cards + "</div>";
 
-  html += '<div class="rv-end"><b>' + esc(year) + "年もお疲れ様でした！</b><br>一年間ありがとうございました。<br>来年もよろしくお願いします🍻</div>";
+  html += '<div class="rv-end"><b>' + esc(year) + "年もお疲れ様でした！</b><br>一年間ありがとうございました。<br>来年もよろしくお願いします！</div>";
   return html;
 }
 
@@ -4521,12 +4521,10 @@ var STORY_BG = [
   "linear-gradient(160deg,#C7A24C,#6B4E12)", "linear-gradient(160deg,#5B3FA8,#1E1450)", "linear-gradient(160deg,#E0603A,#7A1E3A)",
   "linear-gradient(160deg,#0E7C86,#0B2E4A)", "linear-gradient(160deg,#D94F8C,#4A1A5A)"
 ];
-/* 文中の呼び方：選手は「〇〇さん」、書く人（木村）だけ「さん」なし（CLAUDE.md） */
-var STORY_WRITER = "木村";
-function stName(pid) { var n = playerName(pid); return esc(n === STORY_WRITER ? n : n + "さん"); }
+/* 振り返り（ストーリー・ページ）は敬称なし。最初の画面に「敬称略」と入れる */
+function stName(pid) { return esc(playerName(pid)); }
 /* 数字はめくったときに0から数え上げる（JSが動かないときは最初から最終の数字） */
 function stCount(n) { return '<span class="st-count" data-to="' + n + '">' + n + "</span>"; }
-function stEmoji(e) { return '<div class="st-emoji">' + e + "</div>"; }
 function stConfetti() {
   var cols = ["#E8C56C", "#fff", "#4FD18B", "#FF6B6B", "#6BB8FF", "#FF9F43"], h = "";
   for (var k = 0; k < 46; k++) {
@@ -4539,7 +4537,7 @@ function buildStorySlides(year) {
   if (!games.length) return [{ h: '<div class="st-text">' + esc(year) + "年の試合はまだありません</div>" }];
   var team = esc(STATE.team.name || "チーム"), rec = computeTeamRecord(games);
   var add = function (h, fx) { S.push({ h: h, fx: fx || "" }); };
-  add(stEmoji("⚾") + '<div class="st-kicker">' + esc(year) + " WRAPPED</div>" + '<div class="st-name">' + esc(year) + "年の<br>" + team + "、<br>振り返ります</div>" + '<div class="st-small">タップで次へ ›</div>');
+  add('<div class="st-kicker">' + esc(year) + " WRAPPED</div>" + '<div class="st-name">' + esc(year) + "年の<br>" + team + "、<br>振り返ります</div>" + '<div class="st-small">タップで次へ ›</div><div class="st-small st-note">※敬称略</div>');
   add('<div class="st-kicker">今年の試合数は</div><div class="st-big">' + stCount(rec.gp) + '<span class="st-unit">試合</span></div>'
     + '<div class="st-small">取った点は合計 <b>' + stCount(rec.rf) + "点</b><br>1試合平均 " + (Math.round(rec.rf / rec.gp * 10) / 10) + "点</div>");
   var msg = rec.w > rec.l ? "勝ち越し！" : rec.w === rec.l ? "五分でした" : "来年は巻き返しましょう";
@@ -4549,20 +4547,20 @@ function buildStorySlides(year) {
     + '<div class="st-text">' + msg + "</div>" + (rec.pct != null ? '<div class="st-small">勝率 ' + fmtRate(rec.pct) + "</div>" : ""), rec.w > rec.l ? "confetti" : "");
   var streak = 0, cur = 0;
   games.forEach(function (g) { var r = gameResult(g); if (r === "W") { cur++; if (cur > streak) streak = cur; } else if (r === "L") cur = 0; });
-  if (streak >= 2) add(stEmoji("🔥") + '<div class="st-kicker">最長連勝は</div><div class="st-big">' + stCount(streak) + '<span class="st-unit">連勝</span></div>');
+  if (streak >= 2) add('<div class="st-kicker">最長連勝は</div><div class="st-big">' + stCount(streak) + '<span class="st-unit">連勝</span></div>');
   var most = games.slice().sort(function (a, b) { return gameTotals(b).us - gameTotals(a).us; })[0], mt = gameTotals(most);
-  add(stEmoji("💥") + '<div class="st-kicker">いちばん点を取った試合</div><div class="st-big">' + stCount(mt.us) + '<span class="st-unit">点</span></div>'
+  add('<div class="st-kicker">いちばん点を取った試合</div><div class="st-big">' + stCount(mt.us) + '<span class="st-unit">点</span></div>'
     + '<div class="st-text">' + esc(fmtDate(most.date).slice(5)) + " " + esc(most.opponent || "相手") + "戦</div>" + '<div class="st-small">' + mt.us + " - " + mt.them + (gameResult(most) === "W" ? " で勝ち" : gameResult(most) === "L" ? " …で負け" : " で引き分け") + "</div>", "shake");
   var bigThem = null;
   games.forEach(function (g) {
     var theirs = (g.venue === "away" ? (g.innings || {}).bottom : (g.innings || {}).top) || [];
     theirs.forEach(function (v, i) { if (!bigThem || n0(v) > bigThem.v) bigThem = { v: n0(v), i: i, g: g }; });
   });
-  if (bigThem && bigThem.v >= 4) add(stEmoji("😱") + '<div class="st-kicker">忘れたいあの回</div><div class="st-big">' + stCount(bigThem.v) + '<span class="st-unit">失点</span></div>'
+  if (bigThem && bigThem.v >= 4) add('<div class="st-kicker">忘れたいあの回</div><div class="st-big">' + stCount(bigThem.v) + '<span class="st-unit">失点</span></div>'
     + '<div class="st-text">' + esc(fmtDate(bigThem.g.date).slice(5)) + " " + esc(bigThem.g.opponent || "相手") + "戦の" + (bigThem.i + 1) + "回</div><div class=\"st-small\">…次いきます</div>");
   /* 死球王 */
   var hbp = rvTop(D.bat, "hbp", 2);
-  if (hbp) add(stEmoji("🩹") + '<div class="st-kicker">死球王</div><div class="st-name">' + (hbp.who.length > 3 ? hbp.names : hbp.who.map(stName).join("<br>")) + '</div><div class="st-text">死球 ' + stCount(hbp.v) + "個</div>"
+  if (hbp) add('<div class="st-kicker">死球王</div><div class="st-name">' + (hbp.who.length > 3 ? hbp.names : hbp.who.map(stName).join("<br>")) + '</div><div class="st-text">死球 ' + stCount(hbp.v) + "個</div>"
     + '<div class="st-small">痛いのによく塁に出てくれました</div>');
   var boards = computeTitleBoards(games).boards.filter(function (b) { return b.leaders.length; });
   if (boards.length) add('<div class="st-kicker">タイトル獲得者</div>'
@@ -4571,13 +4569,13 @@ function buildStorySlides(year) {
       return '<li style="animation-delay:' + (0.4 + k * 0.18).toFixed(2) + 's">' + who + "<small>" + b.t.name + " " + esc(fmtTitleVal(b.t, b.leaders[0].v)) + "</small></li>";
     }).join("") + "</ul>");
   var iron = Object.keys(D.appear).filter(function (pid) { return D.appear[pid] === games.length; });
-  if (games.length >= 3 && iron.length) add(stEmoji("🛡️") + '<div class="st-kicker">全' + games.length + "試合に出場</div>" + '<div class="st-name" style="font-size:' + (iron.length > 3 ? 30 : 42) + 'px">'
+  if (games.length >= 3 && iron.length) add('<div class="st-kicker">全' + games.length + "試合に出場</div>" + '<div class="st-name" style="font-size:' + (iron.length > 3 ? 30 : 42) + 'px">'
     + iron.map(stName).join("<br>") + '</div><div class="st-small">皆勤賞！</div>');
   var mvp = computeMvpPoints(games);
   if (mvp[0]) {
-    add(stEmoji("🥁") + '<div class="st-kicker">最後に</div><div class="st-name">' + esc(year) + "年の<br>MVPは<span class=\"st-wait\">…</span></div>"
+    add('<div class="st-kicker">最後に</div><div class="st-name">' + esc(year) + "年の<br>MVPは<span class=\"st-wait\">…</span></div>"
       + (mvp[2] ? '<div class="st-small">3位 ' + stName(mvp[2].pid) + "<br>2位 " + stName(mvp[1].pid) + "</div>" : ""), "drum");
-    add('<div class="st-kicker">👑 SEASON MVP</div><div class="st-name st-mvp">' + stName(mvp[0].pid) + "</div>"
+    add('<div class="st-kicker">SEASON MVP</div><div class="st-name st-mvp">' + stName(mvp[0].pid) + "</div>"
       + '<div class="st-text">' + esc(mvpLineShort(mvp[0])) + '</div><div class="st-small">おめでとうございます！</div>', "confetti");
   }
   var me = getMyPlayerId();
@@ -4598,11 +4596,11 @@ function buildStorySlides(year) {
       var bb = (bg.g.batting || []).filter(function (x) { return x.playerId === me && n0(x.ab) + n0(x.bb) + n0(x.hbp) + n0(x.sac) + n0(x.sf) > 0; })[0];
       var bp = (bg.g.pitching || []).filter(function (x) { return x.playerId === me; })[0];
       var line = [bb ? battingSummaryLine(bb) : "", bp ? pitchingSummaryLine(bp) : ""].filter(Boolean).join("<br>");
-      add(stEmoji("⭐") + '<div class="st-kicker">あなたのベストゲーム</div><div class="st-name" style="font-size:36px">' + esc(fmtDate(bg.g.date).slice(5)) + "<br>" + esc(bg.g.opponent || "相手") + "戦</div>"
+      add('<div class="st-kicker">あなたのベストゲーム</div><div class="st-name" style="font-size:36px">' + esc(fmtDate(bg.g.date).slice(5)) + "<br>" + esc(bg.g.opponent || "相手") + "戦</div>"
         + '<div class="st-text">' + line + "</div>");
     }
   }
-  add(stEmoji("🍻") + '<div class="st-kicker">' + esc(year) + " WRAPPED</div><div class=\"st-name\">今年も一年<br>お疲れ様<br>でした！</div>"
+  add('<div class="st-kicker">' + esc(year) + " WRAPPED</div><div class=\"st-name\">今年も一年<br>お疲れ様<br>でした！</div>"
     + '<div class="st-small">来年もよろしくお願いします</div>'
     + (me ? "" : '<div class="st-small" style="font-size:12.5px;opacity:.7">※ 下の「自分」で自分を選ぶと、「あなたの1年」も見られます</div>'), "confetti");
   return S;
@@ -4681,7 +4679,7 @@ function renderGamesList() {
     + renderHomeLatest()
     + renderHomeTopics()
     + body
-    + (games.length && UI.statsYear !== "all" ? '<p style="text-align:center;margin-top:18px;"><button type="button" class="btn btn-sm" data-action="open-review" data-year="' + esc(UI.statsYear) + '">📖 ' + esc(UI.statsYear) + "年を振り返る</button></p>" : "")
+    + (games.length && UI.statsYear !== "all" ? '<p style="text-align:center;margin-top:18px;"><button type="button" class="btn btn-sm" data-action="open-review" data-year="' + esc(UI.statsYear) + '">' + esc(UI.statsYear) + "年を振り返る</button></p>" : "")
     + '<p style="text-align:center;margin-top:22px;color:var(--ink-muted);font-size:12.5px;">'
     + '<button type="button" class="link-btn" data-action="show-install-help">ホーム画面に追加してアプリのように使う</button></p>';
 }
