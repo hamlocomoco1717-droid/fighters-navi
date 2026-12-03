@@ -4354,7 +4354,7 @@ function renderHomeYearEnd() {
     + '<p class="ye-msg">' + msg + "<br>一年間ありがとうございました。来年もよろしくお願いします！</p>"
     + '<button type="button" class="ye-review" data-action="open-story" data-year="' + esc(year) + '">▶ ' + esc(year) + '年をストーリーで振り返る</button>'
     + '<button type="button" class="ye-review ye-review-2" data-action="open-story" data-kind="best" data-year="' + esc(year) + '">▶ みんなのベストゲーム編</button>'
-    + '<button type="button" class="ye-review ye-review-2" data-action="open-review" data-year="' + esc(year) + '">振り返りページを開く（飲み会用） ›</button>'
+    + '<button type="button" class="ye-review ye-review-2" data-action="open-review" data-year="' + esc(year) + '">振り返りページを開く ›</button>'
     + '<div class="ye-actions"><button type="button" data-action="home-go-titles" data-year="' + esc(year) + '">タイトルを見る ›</button></div>'
     + "</div>";
 }
@@ -4473,7 +4473,7 @@ function renderYearReview(year) {
   var losses = games.filter(function (g) { return gameResult(g) === "L"; });
   var worst = losses.slice().sort(function (a, b) { var x = gameTotals(a), y = gameTotals(b); return (y.them - y.us) - (x.them - x.us); })[0];
   if (worst) fun.push(rvItem("🌧️", "いちばん悔しかった試合", esc(rvGameLbl(worst)), "来年はリベンジ！", "open-game", ' data-id="' + esc(worst.id) + '"'));
-  if (fun.length) html += '<div class="rv-sec">ネタ・珍記録<small>飲み会でいじってあげてください</small></div><div class="card">' + fun.join("") + "</div>";
+  if (fun.length) html += '<div class="rv-sec">ネタ・珍記録</div><div class="card">' + fun.join("") + "</div>";
 
   /* ===== 一人ひとりの1年 ===== */
   var titlesBy = {};
