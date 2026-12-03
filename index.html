@@ -833,6 +833,7 @@ button.rv-item { cursor: pointer; }
 .st-emoji { font-size: 64px; line-height: 1; margin-bottom: 14px; animation-name: st-emoji !important; animation-duration: .8s !important; }
 @keyframes st-emoji { 0% { opacity: 0; transform: scale(.2) rotate(-30deg); } 60% { opacity: 1; transform: scale(1.25) rotate(10deg); } 100% { opacity: 1; transform: none; } }
 .st-unit { font-size: .42em; margin-left: 6px; }
+.st-desc { font-size: 14px; line-height: 1.75; padding: 12px 14px; border-radius: 10px; background: rgba(255, 255, 255, .12); }
 .st-abs { margin-top: 18px; }
 .st-abs li { gap: 14px; font-size: 18px; padding: 6px 0; }
 .st-inn { flex: 0 0 2.6em; font-size: 14px; opacity: .75; font-weight: 500; }
@@ -4633,6 +4634,7 @@ function buildBestGameSlides(year) {
     .sort(function (a, b) { return D.appear[b] - D.appear[a]; });
   if (!pids.length) return [{ h: '<div class="st-text">' + esc(year) + "年の試合はまだありません</div>" }];
   add('<div class="st-kicker">' + esc(year) + " WRAPPED</div>" + '<div class="st-name">みんなの<br>ベストゲーム</div>'
+    + '<div class="st-small st-desc">ベストゲームとは、その人が今年いちばん活躍した試合です。<br>打撃（塁打・打点・四球・盗塁）と投球（投球回・奪三振・勝ち・セーブ、失点は引く）を点数にして、いちばん高かった試合を選んでいます。</div>'
     + '<div class="st-small">' + pids.length + "人分　タップで次へ ›</div><div class=\"st-small st-note\">※敬称略</div>", "drum");
   pids.forEach(function (pid) {
     var g = D.bestGame[pid].g, gt = gameTotals(g), r = gameResult(g), l = bestLine(pid, g);
