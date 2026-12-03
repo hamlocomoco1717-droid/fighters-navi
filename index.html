@@ -852,7 +852,9 @@ button.rv-item { cursor: pointer; }
 .sal-tag.up { background: var(--win-soft); color: var(--win); } .sal-tag.down { background: var(--loss-soft); color: var(--loss); }
 .sal-pay { font-family: "Oswald", sans-serif; font-size: 24px; font-weight: 700; line-height: 1.15; }
 .sal-diff { font-size: 12.5px; color: var(--ink-muted); } .sal-diff.up { color: var(--win); } .sal-diff.down { color: var(--loss); }
+.sal-st { font-size: 12.5px; color: var(--ink-muted); }
 .sal-cm { font-size: 13px; line-height: 1.6; margin-top: 2px; }
+.sal-cm b { font-size: 11px; color: var(--ink-muted); margin-right: 4px; }
 .bn-field { display: block; width: 100%; max-width: 420px; margin: 0 auto 12px; }
 .bn-table td, .bn-table th { white-space: nowrap; }
 .bn-field text { paint-order: stroke; stroke-linejoin: round; }
@@ -4552,45 +4554,56 @@ function salaryTable(games) {
   rows.forEach(function (r, i) { out[r.pid] = { pay: SAL_MIN + pool * w[i] / sum, r: r }; });
   return out;
 }
-var SAL_LINES = {
-  "倍増": ["倍増で一発サイン。「家族に感謝です」", "球団もあっさり倍増を提示。会見は終始笑顔", "まさかの倍増。「まだ実感がない」"],
-  "大幅アップ": ["大幅アップで一発サイン", "「来年はもっと上を」と早くも次の目標", "査定担当も「文句なし」"],
-  "アップ": ["しっかり上積みしてサイン", "笑顔でサイン。「もう少しいけると思った」と本音も", "上積みを勝ち取ってひと安心"],
-  "現状維持": ["現状維持でサイン。「来年こそ」", "据え置きでサイン。「可もなく不可もなく」と自己採点", "「ほぼ想定どおり」とうなずいた"],
-  "ダウン": ["悔しいダウン。「結果で返すしかない」", "ダウンを受け入れてサイン。「来年取り返す」", "渋い顔でサイン。会見は短めに"],
-  "減額制限超え": ["いったん保留。代理人を立てる構え", "保留して持ち帰り。「少し考えます」", "保留。自由契約も頭をよぎる"],
-  "新加入◎": ["1年目からいきなり主力級の評価", "新加入で大幅アップ。「来年も同じくらい打ちたい」"],
-  "新加入": ["まずまずの1年目。「来年はもっと試合に出たい」", "新加入で順当な査定"],
-  "新加入△": ["来年は出場機会を増やしたい", "まずは試合に出るところから"]
-};
-function salPick(tag, pid) {
-  var a = SAL_LINES[tag] || [""], h = 0;
-  for (var i = 0; i < pid.length; i++) h = (h * 31 + pid.charCodeAt(i)) >>> 0;
-  return a[h % a.length];
-}
-function salaryComment(pid, prev, next, cur, old) {
+/* コメントは球団（AI GM）から選手への来季の要望。チームの平均と比べて足りないところを1つ、良いところがあれば期待も添える */
+function salaryComment(pid, prev, next, cur, old, team) {
   var pct = (next - prev) / prev * 100;
   var limit = prev > 10000 ? 40 : 25;
-  var bat = cur.bat, ob = old && old.bat;
+  var bat = cur.bat, ob = old && old.bat, pit = cur.pit;
   var why = [];
   if (bat && bat.ab > 0) why.push("打率" + (ob && ob.ab > 0 ? fmtRate(ob.h / ob.ab) + "→" : "") + fmtRate(bat.h / bat.ab));
   if (bat && bat.hr) why.push(bat.hr + "本塁打");
   if (bat && bat.rbi) why.push(bat.rbi + "打点");
-  if (cur.pit && cur.pit.w) why.push(cur.pit.w + "勝");
-  var whyTxt = why.slice(0, 3).join("・");
+  if (pit && pit.w) why.push(pit.w + "勝");
   var tag, cls;
-  if (!old) {
-    var t = next >= prev * 2 ? "新加入◎" : next >= prev ? "新加入" : "新加入△";
-    return { tag: "新加入", cls: next >= prev ? "up" : "", text: (whyTxt ? whyTxt + "。" : "") + salPick(t, pid) };
-  }
-  if (pct >= 100) { tag = "倍増"; cls = "up"; }
+  if (!old) { tag = "新加入"; cls = next >= prev ? "up" : ""; }
+  else if (pct >= 100) { tag = "倍増"; cls = "up"; }
   else if (pct >= 30) { tag = "大幅アップ"; cls = "up"; }
   else if (pct >= 5) { tag = "アップ"; cls = "up"; }
   else if (pct > -5) { tag = "現状維持"; cls = ""; }
   else if (-pct <= limit) { tag = "ダウン"; cls = "down"; }
   else { tag = "減額制限超え"; cls = "down"; }
-  var extra = tag === "減額制限超え" ? "減額制限（" + limit + "%）を超える提示に、" : "";
-  return { tag: tag, cls: cls, text: (whyTxt ? whyTxt + "。" : "") + extra + salPick(tag, pid) + (tag === "減額制限超え" ? "。断れば自由契約も選べる" : "") };
+  /* 要望：弱いところを1つ */
+  var ask = "";
+  var rt = bat ? battingRates(bat) : null;
+  var gp = Math.max(bat ? bat.g : 0, pit ? pit.g : 0);
+  if (pit && pit.outs >= 9 && team.ra != null) {
+    var ra = pit.r * team.perGame / (pit.outs / 3);
+    if (ra > team.ra * 1.15) ask = "失点を減らしてほしい。四球を1つでも少なく";
+    else if (pit.w === 0) ask = "勝ちのつく投球を見せてほしい";
+  }
+  if (!ask && gp < team.games * 0.4) ask = "まずは試合に出る回数を増やしてほしい";
+  if (!ask && rt && bat.pa >= 10) {
+    if (rt.obp != null && rt.obp < team.obp - 0.03) ask = "出塁率を上げてほしい。四球を選ぶ意識を";
+    else if (bat.so / bat.pa > team.soRate * 1.5 && bat.so >= 3) ask = "三振を減らして、前に飛ばしてほしい";
+    else if (rt.slg != null && rt.slg < team.slg - 0.05) ask = "長打をもう少し増やしてほしい";
+    else if (bat.sb === 0 && rt.obp > team.obp) ask = "塁に出たら次の塁も狙ってほしい";
+  }
+  /* 弱いところがなければ、来季の目標を数字で */
+  if (!ask && bat && bat.pa >= 10) {
+    if (bat.hr > 0) ask = (bat.hr + 2) + "本塁打を目標に";
+    else if (bat.rbi > 0) ask = (bat.rbi + 5) + "打点を目標に";
+    else ask = "初本塁打を見せてほしい";
+  }
+  var praise = "";
+  if (tag === "倍増" || tag === "大幅アップ") praise = "来季もチームの中心として引っ張ってほしい";
+  else if (tag === "アップ" || (tag === "新加入" && cls === "up")) praise = "この調子を来季も続けてほしい";
+  else if (tag === "減額制限超え") praise = "減額制限（" + limit + "%）を超える提示になったが、復活を信じている";
+  else if (tag === "ダウン") praise = "来季は巻き返しを期待している";
+  else if (tag === "現状維持") praise = "もう一段上の数字を期待している";
+  var fewGames = ask.indexOf("試合に出る") === 0;
+  if (fewGames && cls === "up") praise = "出た試合ではしっかり結果を残した";
+  var req = [praise, ask].filter(Boolean).join("。");
+  return { tag: tag, cls: cls, stats: why.slice(0, 3).join("・"), text: req || "来季も期待している" };
 }
 function renderSalaryPage(year) {
   var head = '<div class="page-head"><div><button class="link-btn" data-action="close-salary">← ' + esc(year) + "年の振り返りへ戻る</button></div></div>";
@@ -4600,10 +4613,16 @@ function renderSalaryPage(year) {
   if (!games.length) return head + '<div class="empty-state"><div class="display">' + esc(year) + "年の試合はまだありません</div></div>";
   var now = salaryTable(games), before = prevGames.length ? salaryTable(prevGames) : {};
   var bat = computeBattingAgg(games), pbat = computeBattingAgg(prevGames), pit = computePitchingAgg(games);
+  /* チームの平均（要望の物差し） */
+  var tb = { ab: 0, h: 0, d2: 0, d3: 0, hr: 0, bb: 0, hbp: 0, sf: 0, so: 0, pa: 0 }, tr = 0, to = 0;
+  bat.forEach(function (c) { Object.keys(tb).forEach(function (k) { tb[k] += n0(c[k]); }); });
+  pit.forEach(function (c) { tr += c.r; to += c.outs; });
+  var trt = battingRates(tb), perGame = n0(STATE.team.inningsPerGame) || 7;
+  var team = { obp: trt.obp || 0, slg: trt.slg || 0, soRate: tb.pa ? tb.so / tb.pa : 0, ra: to ? tr * perGame / (to / 3) : null, perGame: perGame, games: games.length };
   var list = Object.keys(now).map(function (pid) {
     var prev = before[pid] ? before[pid].pay : SAL_ROOKIE, next = now[pid].pay;
     /* 減額制限を超える分も「AIの提示額」としてそのまま見せる */
-    var cm = salaryComment(pid, prev, next, { bat: bat.get(pid), pit: pit.get(pid) }, before[pid] ? { bat: pbat.get(pid) } : null);
+    var cm = salaryComment(pid, prev, next, { bat: bat.get(pid), pit: pit.get(pid) }, before[pid] ? { bat: pbat.get(pid) } : null, team);
     return { pid: pid, prev: prev, next: next, cm: cm, isNew: !before[pid] };
   }).sort(function (a, b) { return b.next - a.next; });
   var total = list.reduce(function (a, x) { return a + x.next; }, 0);
@@ -4613,15 +4632,17 @@ function renderSalaryPage(year) {
       + '<span class="sal-rank mono">' + (i + 1) + "</span>"
       + '<span class="sal-main"><span class="sal-name">' + esc(playerName(x.pid)) + '<span class="sal-tag ' + x.cm.cls + '">' + x.cm.tag + "</span></span>"
       + '<span class="sal-pay">' + salFmt(x.next) + "</span>"
-      + '<span class="sal-diff ' + (diff >= 0 ? "up" : "down") + '">' + (x.isNew ? "今季 " + salFmt(x.prev) + "（新加入扱い）" : "今季 " + salFmt(x.prev) + "　" + (diff >= 0 ? "▲" : "▼") + salFmt(Math.abs(diff)) + "（" + (pct >= 0 ? "+" : "") + pct + "%）") + "</span>"
-      + '<span class="sal-cm">' + esc(x.cm.text) + "</span></span></button>";
+      + '<span class="sal-diff ' + (diff >= 0 ? "up" : "down") + '">' + (x.isNew ? "今季 " + salFmt(x.prev) + "（新加入扱い）" : "今季 " + salFmt(x.prev) + " から　" + (diff >= 0 ? "▲" : "▼") + salFmt(Math.abs(diff)) + "（" + (pct >= 0 ? "+" : "") + pct + "%）") + "</span>"
+      + (x.cm.stats ? '<span class="sal-st">' + esc(x.cm.stats) + "</span>" : "")
+      + '<span class="sal-cm"><b>球団から</b>「' + esc(x.cm.text) + "」</span></span></button>";
   }).join("");
   return head
     + '<div class="rv-hero"><div class="ye-tag">JOKE PAGE</div><h1>AI GMが考える<br>みんなの年俸</h1>'
     + '<span class="ye-big" style="font-size:34px">' + salFmt(total) + "</span><small>" + esc(Number(year) + 1) + "年の年俸総額（推定・" + list.length + "人）</small></div>"
     + '<div class="card sal-note"><b>※ジョークです。実際のお金は1円も動きません。</b><br>'
     + "人件費の総額は、ホークスとだいたい同じにしました。選手会が発表した2026年のホークスの平均年俸8,706万円に、支配下の上限70人をかけて約61億円としています。<br>"
-    + "この総額を、今年の活躍（塁打・打点・四球・盗塁・投球回・奪三振・勝ち・セーブ、失点は引く、出場1試合ごとに＋1）の比で分けています。前の年も同じ計算で出して「今季の年俸」としました。<br>"
+    + "この総額を、今年の活躍（塁打・打点・四球・盗塁・投球回・奪三振・勝ち・セーブ、失点は引く、出場1試合ごとに＋1）の比で分けています。昨年（" + esc(prevYear) + "年）の成績も同じ計算にかけて「今季の年俸」とし、そこからのアップ・ダウンを出しています。昨年出ていない人は新加入扱い（今季" + salFmt(SAL_ROOKIE) + "）です。<br>"
+    + "コメントは球団（AI GM）から選手への来季の要望です。<br>"
     + "NPBには「減額制限」があり、今の年俸が1億円を超える人は40%まで、1億円以下の人は25%までしか下げられません。超える提示には選手の同意が必要で、断れば自由契約を選べます。<br>※敬称略</div>"
     + '<div class="card">' + cards + "</div>";
 }
