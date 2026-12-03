@@ -4561,25 +4561,27 @@ function salaryTable(games, total) {
 }
 /* 契約更改のリアクションと選手コメント（AIが描くイメージ）。成績に「ネタ」がある人は半分くらいの確率でユーモアのあるコメントにする */
 var SAL_REACT = {
-  "倍増": ["満面の笑みで一発サイン", "提示額を二度見してからサイン"],
-  "大幅アップ": ["笑顔で一発サイン", "小さくガッツポーズしてサイン"],
-  "アップ": ["すんなりサイン", "にこやかにサイン"],
-  "現状維持": ["淡々とサイン", "少し考えてからサイン"],
-  "ダウン": ["苦笑いでサイン", "厳しい表情でサイン"],
-  "減額制限超え": ["保留。いったん持ち帰り", "保留。会見はなし"],
-  "新加入up": ["緊張気味にサイン", "初々しくサイン"],
-  "新加入": ["神妙な顔でサイン", "静かにサイン"]
+  "倍増": ["提示額を二度見してからサイン", "一瞬固まってから、満面の笑みでサイン", "席に着くなりサイン"],
+  "大幅アップ": ["笑顔で一発サイン", "小さくガッツポーズしてサイン", "照れくさそうにサイン"],
+  "アップ": ["すんなりサイン", "にこやかにサイン", "軽くうなずいてサイン"],
+  "現状維持": ["淡々とサイン", "少し考えてからサイン", "表情を変えずにサイン"],
+  "ダウン": ["苦笑いでサイン", "厳しい表情でサイン", "天を仰いでからサイン", "ため息まじりにサイン", "腕組みのままサイン"],
+  "減額制限超え": ["保留。いったん持ち帰り", "保留。会見はなし", "保留。無言で球団事務所を後にした"],
+  "新加入up": ["緊張気味にサイン", "初々しくサイン", "背筋を伸ばしてサイン"],
+  "新加入": ["神妙な顔でサイン", "静かにサイン", "深く一礼してサイン"]
 };
+var SAL_REACT_MORE = ["ペンを借りてサイン", "自前のペンでサイン", "ゆっくりサイン", "交渉5分でサイン", "交渉1時間の末にサイン"];
 var SAL_SAY = {
-  "倍増": ["こんなに上げてもらえるとは思っていませんでした。家族に感謝です", "まだ実感がありません。来年も同じくらいやります", "正直、桁を見間違えたかと思いました", "この額に見合う選手になります"],
-  "大幅アップ": ["評価してもらえてうれしいです。来年はもっと打ちます", "1年間やってきたことが認められました", "思っていたより上でした。来年はもっと上を目指します", "チームが勝てたのが一番。その結果です"],
-  "アップ": ["上げてもらえてありがたいです。来年も同じくらいやります", "ほぼ想定どおりです。来年はもう少し上を", "もう少しいけると思ってましたけど、まあ満足です", "上がったのは素直にうれしいです"],
-  "現状維持": ["妥当だと思います。来年は上げてもらえるように", "可もなく不可もなく、という1年でした", "据え置きは想定内です。来年勝負します", "上がらなかったのは自分の責任です"],
-  "ダウン": ["悔しいですが結果なので。来年取り返します", "数字が全てです。オフはバットを振ります", "この悔しさは来年ぶつけます", "下がったのは仕方ない。来年は上げてもらいます", "今年は自分の年じゃなかった。来年です"],
-  "減額制限超え": ["正直、納得はしていません。少し考えます", "この金額は想定外でした。持ち帰って考えます"],
-  "新加入up": ["1年目からこんなに評価してもらえるとは", "チームに溶け込めたのが大きかったです", "来年も呼んでもらえるならうれしいです", "思ったより打てた1年でした"],
-  "新加入": ["来年はもっと試合に出たいです", "まずはレギュラーを目指します", "出番が来たら、必ず結果を出します", "来年が勝負の年です"]
+  "倍増": ["正直、桁を見間違えたかと思いました", "この額に見合う選手になります", "まだ実感がありません"],
+  "大幅アップ": ["1年間やってきたことが認められました", "チームが勝てたのが一番。その結果です", "思っていたより上。素直にうれしいです"],
+  "アップ": ["もう少しいけると思ってましたけど、まあ満足です", "上がったのは素直にありがたいです", "来年も同じくらいの数字は残します"],
+  "現状維持": ["据え置きは想定内。来年勝負します", "可もなく不可もなく、という1年でした", "上がらなかったのは自分の責任です"],
+  "ダウン": ["悔しいけど結果なので。来年取り返します", "数字が全て。オフはバットを振ります", "今年は自分の年じゃなかった", "下がった分は来年まとめて取り返します", "反省しかない1年でした"],
+  "減額制限超え": ["正直、納得はしていません。少し考えます", "この金額は想定外でした"],
+  "新加入up": ["1年目からこんなに評価してもらえるとは", "チームに溶け込めたのが大きかったです", "思ったより打てた1年でした"],
+  "新加入": ["来年はもっと試合に出たいです", "まずはレギュラーを目指します", "出番が来たら必ず結果を出します", "来年が勝負の年です"]
 };
+var SAL_SAY_MORE = ["グラウンドで返します", "数字で語ります", "来年の目標は秘密です", "オフは体づくりに集中します", "とにかくケガなく1年やりたい"];
 /* 選手を名指しで決めたコメント（自動のコメントより優先） */
 var SAL_SAY_FIXED = { "木村": "来年もサイトとの二刀流で頑張ります" };
 function salHash(pid) { var h = 0; for (var i = 0; i < pid.length; i++) h = (h * 31 + pid.charCodeAt(i)) >>> 0; return h; }
@@ -4615,8 +4617,8 @@ function salaryComment(pid, prev, next, cur, old, team) {
   if (gp > 0 && gp < team.games * 0.4 && cls === "up") jokes.push("出た試合だけ見てもらえたなら、来年も少なめで（笑）");
   if (avg === 0 && bat.ab >= 3) jokes.push("来年は1本打ちます。それだけです");
   if (bat && bat.sb >= 5) jokes.push("走った分、足代も入れてほしいです");
-  if (ttl.length) jokes.unshift(ttl[0] + "のタイトル料、ちゃんと入ってますよね？");
-  return { tag: tag, cls: cls, key: key, jokes: jokes, titles: ttl, stats: why.slice(0, 3).join("・"), react: salPick(SAL_REACT[key], pid) };
+  if (ttl.length) jokes.unshift("T1|" + ttl[0] + "のタイトル料、ちゃんと入ってますよね？", "T2|" + ttl[0] + "は狙ってました。うそです（笑）", "T3|" + ttl[0] + "のトロフィー、まだ届いてないんですけど");
+  return { tag: tag, cls: cls, key: key, jokes: jokes, titles: ttl, stats: why.slice(0, 3).join("・") };
 }
 function renderSalaryPage(year) {
   var head = '<div class="page-head"><div><button class="link-btn" data-action="close-salary">← ' + esc(year) + "年の振り返りへ戻る</button></div></div>";
@@ -4641,16 +4643,23 @@ function renderSalaryPage(year) {
     var cm = salaryComment(pid, prev, next, { bat: bat.get(pid), pit: pit.get(pid), titles: now[pid].titles }, before[pid] ? { bat: pbat.get(pid) } : null, team);
     return { pid: pid, prev: prev, next: next, cm: cm, isNew: !before[pid] };
   }).sort(function (a, b) { return b.next - a.next; });
-  /* コメントはページの中で同じ言い回しが続かないよう順番に配る。ネタがある人は2人に1人をユーモア枠に */
-  var sayUsed = {}, jokeN = 0, jokeUsed = {};
+  /* リアクションもコメントも、ページの中で同じ文が2回出ないように配る。ネタがある人は2人に1人をユーモア枠に */
+  var usedText = {}, jokeN = 0, jokeUsed = {};
+  var take = function (pool, more) {
+    var c = pool.concat(more).filter(function (t) { return !usedText[t]; })[0] || pool[0];
+    usedText[c] = true; return c;
+  };
+  Object.keys(SAL_SAY_FIXED).forEach(function (n) { usedText[SAL_SAY_FIXED[n]] = true; });
   list.forEach(function (x) {
+    x.cm.react = take(SAL_REACT[x.cm.key], SAL_REACT_MORE);
     var fixed = SAL_SAY_FIXED[playerName(x.pid)];
     if (fixed) { x.cm.say = fixed; return; }
-    var tpl = function (t) { return t.replace(/[0-9.]+/g, "#"); };
+    /* 同じ型のネタ（数字や部門名だけ違うもの）は1回だけ */
+    var tpl = function (t) { var m = /^(T\d)\|/.exec(t); return m ? m[1] : t.replace(/[0-9.]+/g, "#"); };
+    var body = function (t) { return t.replace(/^T\d\|/, ""); };
     var j = x.cm.jokes.filter(function (t) { return !jokeUsed[tpl(t)]; });
-    if (j.length && jokeN++ % 2 === 0) { x.cm.say = j[0]; jokeUsed[tpl(j[0])] = true; return; }
-    var pool = SAL_SAY[x.cm.key], k = sayUsed[x.cm.key] || 0;
-    x.cm.say = pool[k % pool.length]; sayUsed[x.cm.key] = k + 1;
+    if (j.length && jokeN++ % 2 === 0) { x.cm.say = body(j[0]); jokeUsed[tpl(j[0])] = true; return; }
+    x.cm.say = take(SAL_SAY[x.cm.key], SAL_SAY_MORE);
   });
   var total = list.reduce(function (a, x) { return a + x.next; }, 0);
   var cards = list.map(function (x, i) {
