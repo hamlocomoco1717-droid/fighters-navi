@@ -752,7 +752,7 @@ table.stat-table tr.year-total td { border-top: 2px solid var(--border); backgro
 .home-topic { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--border); background: none; color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
 .section-title + .home-topic { border-top: 0; padding-top: 4px; }
 .home-topic-group { cursor: default; }
-/* ホームの一番上：年末の「今年も一年お疲れ様でした！」（12月〜1月だけ） */
+/* ホームの一番上：年末の「今年も一年お疲れ様でした！」（12月だけ） */
 .yearend { position: relative; background: var(--scoreboard-bg); color: #fff; border-radius: 12px; padding: 20px 20px 16px; margin-bottom: 18px; overflow: hidden; }
 .yearend::after { content: ""; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle, rgba(232, 197, 108, 0.28), rgba(232, 197, 108, 0) 70%); pointer-events: none; }
 .ye-close { position: absolute; top: 8px; right: 8px; z-index: 1; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: #B9C4E0; font-size: 18px; line-height: 1; cursor: pointer; }
@@ -4174,16 +4174,14 @@ function renderHomeTopics() {
 }
 
 /* ---------- ホームの一番上：年末のまとめ「今年も一年お疲れ様でした！」 ----------
-   12月はその年、1月は前の年のシーズンをまとめて出す（結果の入った試合があるときだけ）。
+   12月だけ、その年のシーズンをまとめて出す（結果の入った試合があるときだけ）。
    ×で閉じるとこの端末ではその年はもう出さない。?yearend=2026 を付けると時期に関係なく表示（確認用） */
 var YEAREND_KEY = "fighters-navi-yearend-closed-";
 function yearEndYear() {
   var q = /[?&]yearend=(\d{4})/.exec(location.search);
   if (q) return q[1];
-  var now = new Date(), m = now.getMonth() + 1;
-  if (m === 12) return String(now.getFullYear());
-  if (m === 1) return String(now.getFullYear() - 1);
-  return null;
+  var now = new Date();
+  return now.getMonth() + 1 === 12 ? String(now.getFullYear()) : null;
 }
 function yearEndClosed(year) {
   if (/[?&]yearend=/.test(location.search)) return false;
