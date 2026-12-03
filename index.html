@@ -841,6 +841,18 @@ button.rv-item { cursor: pointer; }
 .st-inn { flex: 0 0 2.6em; font-size: 14px; opacity: .75; font-weight: 500; }
 .st-hit { color: #FFE08A; }
 .rv-abs { font-size: 12px; }
+.sal-note { font-size: 12.5px; line-height: 1.75; color: var(--ink-muted); }
+.sal-note b { color: var(--ink); }
+.sal-row { display: flex; gap: 12px; width: 100%; padding: 14px 0; border: 0; border-top: 1px solid var(--border); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.sal-row:first-child { border-top: 0; }
+.sal-rank { flex: 0 0 1.8em; font-size: 15px; font-weight: 700; color: var(--ink-muted); padding-top: 2px; }
+.sal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.sal-name { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sal-tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--ink-muted); }
+.sal-tag.up { background: var(--win-soft); color: var(--win); } .sal-tag.down { background: var(--loss-soft); color: var(--loss); }
+.sal-pay { font-family: "Oswald", sans-serif; font-size: 24px; font-weight: 700; line-height: 1.15; }
+.sal-diff { font-size: 12.5px; color: var(--ink-muted); } .sal-diff.up { color: var(--win); } .sal-diff.down { color: var(--loss); }
+.sal-cm { font-size: 13px; line-height: 1.6; margin-top: 2px; }
 .bn-field { display: block; width: 100%; max-width: 420px; margin: 0 auto 12px; }
 .bn-table td, .bn-table th { white-space: nowrap; }
 .bn-field text { paint-order: stroke; stroke-linejoin: round; }
@@ -3931,14 +3943,14 @@ function snapshotView() {
   return {
     tab: UI.tab, viewPlayerId: UI.viewPlayerId || null, teamSubtab: UI.teamSubtab, statSubtab: UI.statSubtab,
     statsYear: UI.statsYear, oppAutoAll: !!UI.oppAutoAll, openOpponent: UI.openOpponent || null,
-    msShowAll: !!UI.msShowAll, lineupShowAll: !!UI.lineupShowAll, reviewYear: UI.reviewYear || null,
+    msShowAll: !!UI.msShowAll, lineupShowAll: !!UI.lineupShowAll, reviewYear: UI.reviewYear || null, salaryYear: UI.salaryYear || null,
     scrollY: (typeof window !== "undefined" && window.scrollY) || 0
   };
 }
 function restoreView(v) {
   UI.tab = v.tab; UI.viewPlayerId = v.viewPlayerId; UI.teamSubtab = v.teamSubtab; UI.statSubtab = v.statSubtab;
   UI.statsYear = v.statsYear; UI.oppAutoAll = v.oppAutoAll; UI.openOpponent = v.openOpponent;
-  UI.msShowAll = v.msShowAll; UI.lineupShowAll = v.lineupShowAll; UI.reviewYear = v.reviewYear || null;
+  UI.msShowAll = v.msShowAll; UI.lineupShowAll = v.lineupShowAll; UI.reviewYear = v.reviewYear || null; UI.salaryYear = v.salaryYear || null;
   renderApp();
   var y = v.scrollY || 0;
   try { window.scrollTo(0, y); requestAnimationFrame(function () { window.scrollTo(0, y); }); } catch (e) { /* ignore */ }
@@ -3953,6 +3965,7 @@ function describeView(v) {
   if (v.tab === "roster") return "選手";
   if (v.tab === "addgame") return "試合を追加";
   if (v.tab === "settings") return "設定";
+  if (v.salaryYear) return "AI GMの年俸査定";
   if (v.reviewYear) return v.reviewYear + "年の振り返り";
   return "試合一覧";
 }
@@ -4112,6 +4125,7 @@ function renderGamesTab() {
     UI.currentGameId = null;
     UI.draftGame = null;
   }
+  if (UI.salaryYear) return renderSalaryPage(UI.salaryYear);
   if (UI.reviewYear) return renderYearReview(UI.reviewYear);
   return renderGamesList();
 }
@@ -4517,6 +4531,100 @@ function renderBestNine(year) {
     + '<div class="card"><div class="section-title" style="margin-top:0;">打順ごとの打率（今年の実績）</div>'
     + '<div class="table-scroll"><table class="stat-table bn-table"><thead><tr><th>打順</th><th>打率</th><th>出塁率</th><th>OPS</th><th>安打/打数</th><th>最も多く打った人（試合）</th></tr></thead><tbody>' + slotRows + "</tbody></table></div></div>";
 }
+
+/* ---------- ジョーク：AI GMが考えるみんなの年俸 ----------
+   人件費の総額はホークスとだいたい同じにする：選手会調べの2026年平均年俸8,706万円 × 支配下の上限70人 ≒ 61億円（仮定）。
+   その年の活躍点（試合の活躍点と同じ式）の1.3乗の比で総額を分ける（活躍した人ほど多くもらえるように）。前の年も同じやり方で出して「今季の年俸」とし、
+   NPBの減額制限（今の年俸が1億円超なら40%、1億円以下なら25%まで。超える提示は選手の同意が必要）に当てはめてコメントを付ける */
+var SAL_TOTAL = 8706 * 70;           /* 万円 */
+var SAL_MIN = 500;                    /* AIの最低保証（万円） */
+var SAL_ROOKIE = 1500;                /* 前の年に出ていない人の「今季の年俸」（新入団扱い・万円） */
+function salFmt(man) {
+  man = Math.round(man / 10) * 10;
+  var oku = Math.floor(man / 10000), rest = man % 10000;
+  return (oku ? oku + "億" : "") + (rest ? rest.toLocaleString("ja-JP") + "万" : "") + "円";
+}
+function salaryTable(games) {
+  var rows = computeMvpPoints(games).filter(function (r) { return r.pts > 0; });
+  var w = rows.map(function (r) { return Math.pow(r.pts, 1.3); });
+  var sum = w.reduce(function (a, b) { return a + b; }, 0) || 1;
+  var pool = SAL_TOTAL - SAL_MIN * rows.length, out = {};
+  rows.forEach(function (r, i) { out[r.pid] = { pay: SAL_MIN + pool * w[i] / sum, r: r }; });
+  return out;
+}
+var SAL_LINES = {
+  "倍増": ["倍増で一発サイン。「家族に感謝です」", "球団もあっさり倍増を提示。会見は終始笑顔", "まさかの倍増。「まだ実感がない」"],
+  "大幅アップ": ["大幅アップで一発サイン", "「来年はもっと上を」と早くも次の目標", "査定担当も「文句なし」"],
+  "アップ": ["しっかり上積みしてサイン", "笑顔でサイン。「もう少しいけると思った」と本音も", "上積みを勝ち取ってひと安心"],
+  "現状維持": ["現状維持でサイン。「来年こそ」", "据え置きでサイン。「可もなく不可もなく」と自己採点", "「ほぼ想定どおり」とうなずいた"],
+  "ダウン": ["悔しいダウン。「結果で返すしかない」", "ダウンを受け入れてサイン。「来年取り返す」", "渋い顔でサイン。会見は短めに"],
+  "減額制限超え": ["いったん保留。代理人を立てる構え", "保留して持ち帰り。「少し考えます」", "保留。自由契約も頭をよぎる"],
+  "新加入◎": ["1年目からいきなり主力級の評価", "新加入で大幅アップ。「来年も同じくらい打ちたい」"],
+  "新加入": ["まずまずの1年目。「来年はもっと試合に出たい」", "新加入で順当な査定"],
+  "新加入△": ["来年は出場機会を増やしたい", "まずは試合に出るところから"]
+};
+function salPick(tag, pid) {
+  var a = SAL_LINES[tag] || [""], h = 0;
+  for (var i = 0; i < pid.length; i++) h = (h * 31 + pid.charCodeAt(i)) >>> 0;
+  return a[h % a.length];
+}
+function salaryComment(pid, prev, next, cur, old) {
+  var pct = (next - prev) / prev * 100;
+  var limit = prev > 10000 ? 40 : 25;
+  var bat = cur.bat, ob = old && old.bat;
+  var why = [];
+  if (bat && bat.ab > 0) why.push("打率" + (ob && ob.ab > 0 ? fmtRate(ob.h / ob.ab) + "→" : "") + fmtRate(bat.h / bat.ab));
+  if (bat && bat.hr) why.push(bat.hr + "本塁打");
+  if (bat && bat.rbi) why.push(bat.rbi + "打点");
+  if (cur.pit && cur.pit.w) why.push(cur.pit.w + "勝");
+  var whyTxt = why.slice(0, 3).join("・");
+  var tag, cls;
+  if (!old) {
+    var t = next >= prev * 2 ? "新加入◎" : next >= prev ? "新加入" : "新加入△";
+    return { tag: "新加入", cls: next >= prev ? "up" : "", text: (whyTxt ? whyTxt + "。" : "") + salPick(t, pid) };
+  }
+  if (pct >= 100) { tag = "倍増"; cls = "up"; }
+  else if (pct >= 30) { tag = "大幅アップ"; cls = "up"; }
+  else if (pct >= 5) { tag = "アップ"; cls = "up"; }
+  else if (pct > -5) { tag = "現状維持"; cls = ""; }
+  else if (-pct <= limit) { tag = "ダウン"; cls = "down"; }
+  else { tag = "減額制限超え"; cls = "down"; }
+  var extra = tag === "減額制限超え" ? "減額制限（" + limit + "%）を超える提示に、" : "";
+  return { tag: tag, cls: cls, text: (whyTxt ? whyTxt + "。" : "") + extra + salPick(tag, pid) + (tag === "減額制限超え" ? "。断れば自由契約も選べる" : "") };
+}
+function renderSalaryPage(year) {
+  var head = '<div class="page-head"><div><button class="link-btn" data-action="close-salary">← ' + esc(year) + "年の振り返りへ戻る</button></div></div>";
+  var games = gamesForYear(year).filter(function (g) { return gameResult(g); });
+  var prevYear = String(Number(year) - 1);
+  var prevGames = gamesForYear(prevYear).filter(function (g) { return gameResult(g); });
+  if (!games.length) return head + '<div class="empty-state"><div class="display">' + esc(year) + "年の試合はまだありません</div></div>";
+  var now = salaryTable(games), before = prevGames.length ? salaryTable(prevGames) : {};
+  var bat = computeBattingAgg(games), pbat = computeBattingAgg(prevGames), pit = computePitchingAgg(games);
+  var list = Object.keys(now).map(function (pid) {
+    var prev = before[pid] ? before[pid].pay : SAL_ROOKIE, next = now[pid].pay;
+    /* 減額制限を超える分も「AIの提示額」としてそのまま見せる */
+    var cm = salaryComment(pid, prev, next, { bat: bat.get(pid), pit: pit.get(pid) }, before[pid] ? { bat: pbat.get(pid) } : null);
+    return { pid: pid, prev: prev, next: next, cm: cm, isNew: !before[pid] };
+  }).sort(function (a, b) { return b.next - a.next; });
+  var total = list.reduce(function (a, x) { return a + x.next; }, 0);
+  var cards = list.map(function (x, i) {
+    var diff = x.next - x.prev, pct = Math.round(diff / x.prev * 100);
+    return '<button type="button" class="sal-row" data-action="view-player" data-id="' + esc(x.pid) + '">'
+      + '<span class="sal-rank mono">' + (i + 1) + "</span>"
+      + '<span class="sal-main"><span class="sal-name">' + esc(playerName(x.pid)) + '<span class="sal-tag ' + x.cm.cls + '">' + x.cm.tag + "</span></span>"
+      + '<span class="sal-pay">' + salFmt(x.next) + "</span>"
+      + '<span class="sal-diff ' + (diff >= 0 ? "up" : "down") + '">' + (x.isNew ? "今季 " + salFmt(x.prev) + "（新加入扱い）" : "今季 " + salFmt(x.prev) + "　" + (diff >= 0 ? "▲" : "▼") + salFmt(Math.abs(diff)) + "（" + (pct >= 0 ? "+" : "") + pct + "%）") + "</span>"
+      + '<span class="sal-cm">' + esc(x.cm.text) + "</span></span></button>";
+  }).join("");
+  return head
+    + '<div class="rv-hero"><div class="ye-tag">JOKE PAGE</div><h1>AI GMが考える<br>みんなの年俸</h1>'
+    + '<span class="ye-big" style="font-size:34px">' + salFmt(total) + "</span><small>" + esc(Number(year) + 1) + "年の年俸総額（推定・" + list.length + "人）</small></div>"
+    + '<div class="card sal-note"><b>※ジョークです。実際のお金は1円も動きません。</b><br>'
+    + "人件費の総額は、ホークスとだいたい同じにしました。選手会が発表した2026年のホークスの平均年俸8,706万円に、支配下の上限70人をかけて約61億円としています。<br>"
+    + "この総額を、今年の活躍（塁打・打点・四球・盗塁・投球回・奪三振・勝ち・セーブ、失点は引く、出場1試合ごとに＋1）の比で分けています。前の年も同じ計算で出して「今季の年俸」としました。<br>"
+    + "NPBには「減額制限」があり、今の年俸が1億円を超える人は40%まで、1億円以下の人は25%までしか下げられません。超える提示には選手の同意が必要で、断れば自由契約を選べます。<br>※敬称略</div>"
+    + '<div class="card">' + cards + "</div>";
+}
 /* ---------- 今年の振り返りページ ----------
    その年の試合だけで集計。チームの1年 → 個人表彰 → ネタ・珍記録 → 一人ひとりの1年 の順に1ページで見せる */
 function yearReviewData(year) {
@@ -4564,7 +4672,8 @@ function renderYearReview(year) {
     + '<span class="ye-big">' + rec.w + "勝" + rec.l + "敗" + (rec.t ? rec.t + "分" : "") + "</span>"
     + "<small>" + rec.gp + "試合" + (rec.pct != null ? "　勝率" + fmtRate(rec.pct) : "") + "　得点" + rec.rf + "・失点" + rec.ra + "</small>"
     + '<button type="button" class="ye-review" data-action="open-story" data-year="' + esc(year) + '">▶ ストーリーで振り返る</button>'
-    + '<button type="button" class="ye-review ye-review-2" data-action="open-story" data-kind="best" data-year="' + esc(year) + '">▶ みんなのベストゲーム編</button></div>';
+    + '<button type="button" class="ye-review ye-review-2" data-action="open-story" data-kind="best" data-year="' + esc(year) + '">▶ みんなのベストゲーム編</button>'
+    + '<button type="button" class="ye-review ye-review-2" data-action="open-salary" data-year="' + esc(year) + '">AI GMが考えるみんなの年俸（ジョーク） ›</button></div>';
 
   /* ===== チームの1年 ===== */
   var t = [];
@@ -10082,7 +10191,7 @@ function onAppClick(e) {
     UI.viewPlayerId = null;
     UI.playerReturn = null;
     UI.gameReturn = null;
-    UI.reviewYear = null;
+    UI.reviewYear = null; UI.salaryYear = null;
     if (UI.tab === "games") { UI.currentGameId = null; UI.draftGame = null; UI.isNewUnsavedGame = false; UI.editingAtbatsRow = null; UI.gameMetaEditMode = false; UI.positionEditMode = false; UI.atbatEditMode = false; UI.battingTotalsEditMode = false; UI.pitchingEditMode = false; UI.liveTakeover = false; UI.editingPosRow = null; UI.draftEverSaved = false; stopLiveHeartbeat(); }
     renderApp();
   } else if (action === "view-player") {
@@ -10142,6 +10251,10 @@ function onAppClick(e) {
     renderApp();
   } else if (action === "story-close") {
     UI.story = null; renderApp();
+  } else if (action === "open-salary") {
+    UI.salaryYear = el.getAttribute("data-year"); renderApp(); window.scrollTo(0, 0);
+  } else if (action === "close-salary") {
+    UI.salaryYear = null; renderApp(); window.scrollTo(0, 0);
   } else if (action === "close-review") {
     UI.reviewYear = null; renderApp(); window.scrollTo(0, 0);
   } else if (action === "home-yearend-close") {
