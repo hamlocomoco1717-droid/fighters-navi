@@ -835,10 +835,14 @@ button.rv-item { cursor: pointer; }
 .st-unit { font-size: .42em; margin-left: 6px; }
 .st-desc { font-size: 14px; line-height: 1.75; padding: 12px 14px; border-radius: 10px; background: rgba(255, 255, 255, .12); }
 .st-abs { margin-top: 18px; }
+.st-bn li { font-size: 19px; padding: 6px 0; }
+.st-bnpos { flex: 0 0 1.6em; opacity: .8; font-weight: 500; }
 .st-abs li { gap: 14px; font-size: 18px; padding: 6px 0; }
 .st-inn { flex: 0 0 2.6em; font-size: 14px; opacity: .75; font-weight: 500; }
 .st-hit { color: #FFE08A; }
 .rv-abs { font-size: 12px; }
+.bn-field { display: block; width: 100%; max-width: 420px; margin: 0 auto 12px; }
+.bn-table td, .bn-table th { white-space: nowrap; }
 .st-big.st-best { font-family: inherit; font-size: 23px; line-height: 1.5; margin-top: 16px; }
 .st-big.st-pop { animation: st-popk .45s ease-out forwards !important; opacity: 1; }
 @keyframes st-popk { 0% { transform: scale(1); } 40% { transform: scale(1.12); text-shadow: 0 0 30px rgba(255, 255, 255, .6); } 100% { transform: scale(1); } }
@@ -4359,7 +4363,153 @@ function renderHomeYearEnd() {
     + "</div>";
 }
 
-/* ---------- 今年の振り返りページ（飲み会用） ----------
+
+/* ---------- ベストナイン（その年の成績から算出） ----------
+   守備：投手は投球成績（7回あたりの失点が少ない・投球回が多い）で1人。残り8つの守備位置は、
+     その年に先発で2試合以上守った位置（足りなければ1試合以上）にだけ入れ、OPS（出塁率＋長打率）の合計が
+     いちばん大きくなる組み合わせを全通り調べて選ぶ（同じ人は1か所だけ）。
+   打順：セイバーメトリクスの定番の考え方。OPS上位3人のうち出塁率が最も高い人を1番、長打率が高い人を4番、残りを2番。
+     4・5番目の人は出塁率の高いほうを3番、長打率の高いほうを5番。6〜9番はOPS順。
+   打席が少ない人の数字がぶれないよう、打者は規定打席の半分以上（届く人が足りなければ打席の多い順に補う）を対象にする */
+var BN_POS = ["捕手", "一塁手", "二塁手", "三塁手", "遊撃手", "左翼手", "中堅手", "右翼手"];
+var BN_SHORT = { "投手": "投", "捕手": "捕", "一塁手": "一", "二塁手": "二", "三塁手": "三", "遊撃手": "遊", "左翼手": "左", "中堅手": "中", "右翼手": "右" };
+function computeBestNine(year) {
+  var games = gamesForYear(year).filter(function (g) { return gameResult(g); });
+  if (!games.length) return null;
+  var bat = computeBattingAgg(games), pit = computePitchingAgg(games), fld = computeFieldingAgg(games);
+  var perGame = n0(STATE.team.inningsPerGame) || 7;
+  var minPA = Math.max(5, regulationPA(games) / 2);
+  var rows = [];
+  bat.forEach(function (c, pid) { if (c.pa > 0) { var rt = battingRates(c); rows.push({ pid: pid, c: c, rt: rt, ops: rt.ops || 0 }); } });
+  rows.sort(function (a, b) { return b.c.pa - a.c.pa; });
+  var pool = rows.filter(function (r) { return r.c.pa >= minPA; });
+  if (pool.length < 9) pool = rows.slice(0, Math.max(9, pool.length));
+  var byPid = {}; rows.forEach(function (r) { byPid[r.pid] = r; });
+
+  /* 投手 */
+  var minOuts = regulationIP(games) * 3 / 2, pits = [];
+  pit.forEach(function (c, pid) { if (c.outs > 0) pits.push({ pid: pid, c: c, ra: c.r * perGame / (c.outs / 3) }); });
+  var qp = pits.filter(function (p) { return p.c.outs >= minOuts; });
+  if (!qp.length) qp = pits;
+  qp.sort(function (a, b) { return a.ra - b.ra || b.c.outs - a.c.outs; });
+  var P = qp[0] || null;
+
+  /* 守備8か所：守った試合数で候補を決め、OPS合計が最大になる割り当てを全通り調べる（位置のビットで動的計画法） */
+  var cand = pool.filter(function (r) { return !P || r.pid !== P.pid; });
+  var played = function (r, pos) { var f = fld.get(r.pid); return f ? n0(f.counts[pos]) : 0; };
+  var solve = function (minG) {
+    var K = BN_POS.length, FULL = (1 << K) - 1;
+    var dp = {}; dp[0] = { v: 0, pick: [] };
+    cand.forEach(function (r) {
+      var next = {};
+      Object.keys(dp).forEach(function (mk) {
+        var m = +mk, cur = dp[m];
+        if (!next[m] || next[m].v < cur.v) next[m] = cur;
+        BN_POS.forEach(function (pos, k) {
+          if (m & (1 << k)) return;
+          var gp = played(r, pos);
+          if (gp < minG) return;
+          var nm = m | (1 << k), v = cur.v + r.ops + gp * 0.001;
+          if (!next[nm] || next[nm].v < v) next[nm] = { v: v, pick: cur.pick.concat([{ r: r, pos: pos }]) };
+        });
+      });
+      dp = next;
+    });
+    var best = null;
+    Object.keys(dp).forEach(function (mk) {
+      var m = +mk, bits = 0; for (var k = 0; k < K; k++) if (m & (1 << k)) bits++;
+      if (!best || bits > best.bits || (bits === best.bits && dp[m].v > best.v)) best = { bits: bits, v: dp[m].v, pick: dp[m].pick, mask: m };
+    });
+    return best;
+  };
+  var sol = solve(2);
+  if (sol.bits < BN_POS.length) { var s1 = solve(1); if (s1.bits > sol.bits) sol = s1; }
+  var nine = sol.pick.map(function (x) { return { pid: x.r.pid, pos: x.pos, r: x.r, gamesAt: played(x.r, x.pos) }; });
+  /* 誰も守っていない位置は、残りでOPSの高い人を入れる（守備経験なしの印をつける） */
+  var used = {}; nine.forEach(function (x) { used[x.pid] = true; }); if (P) used[P.pid] = true;
+  BN_POS.forEach(function (pos, k) {
+    if (sol.mask & (1 << k)) return;
+    var r = cand.filter(function (x) { return !used[x.pid]; }).sort(function (a, b) { return b.ops - a.ops; })[0];
+    if (r) { used[r.pid] = true; nine.push({ pid: r.pid, pos: pos, r: r, gamesAt: 0 }); }
+  });
+  if (P) nine.push({ pid: P.pid, pos: "投手", r: byPid[P.pid] || { pid: P.pid, c: null, rt: {}, ops: 0 }, gamesAt: P.c.g, pitch: P });
+
+  /* 打順 */
+  var opsOf = function (x) { return x.r.ops || 0; }, obp = function (x) { return x.r.rt.obp || 0; }, slg = function (x) { return x.r.rt.slg || 0; };
+  var sorted = nine.slice().sort(function (a, b) { return opsOf(b) - opsOf(a); });
+  var order = new Array(nine.length);
+  var top3 = sorted.slice(0, 3);
+  if (top3.length === 3) {
+    var one = top3.slice().sort(function (a, b) { return obp(b) - obp(a); })[0];
+    var rest = top3.filter(function (x) { return x !== one; });
+    var four = rest.slice().sort(function (a, b) { return slg(b) - slg(a); })[0];
+    order[0] = one; order[3] = four; order[1] = rest.filter(function (x) { return x !== four; })[0];
+    var nx = sorted.slice(3, 5);
+    if (nx.length === 2) {
+      var five = nx.slice().sort(function (a, b) { return slg(b) - slg(a); })[0];
+      order[4] = five; order[2] = nx.filter(function (x) { return x !== five; })[0];
+    } else if (nx.length === 1) order[2] = nx[0];
+    sorted.slice(5).forEach(function (x, i) { order[5 + i] = x; });
+  } else order = sorted;
+  order = order.filter(Boolean);
+
+  /* 打順ごとの実際の成績（チーム）と、選手がその打順を打ったときの成績 */
+  var slots = computeBattingOrderAnalysis(games);
+  var ps = {};
+  games.forEach(function (g) {
+    var slotOf = battingSlotInfo(g.batting).slotOf;
+    (g.batting || []).forEach(function (b, ri) {
+      var idx = slotOf[ri];
+      if (!b.playerId || idx < 0) return;
+      var k = b.playerId + "|" + idx, c = ps[k] || (ps[k] = { ab: 0, h: 0 });
+      c.ab += n0(b.ab); c.h += n0(b.h);
+    });
+  });
+  order.forEach(function (x, i) { x.slot = i + 1; x.atSlot = ps[x.pid + "|" + i] || null; });
+  return { year: year, games: games, order: order, slots: slots, minPA: minPA };
+}
+function bnRate(v) { return v == null ? "-" : fmtRate(v); }
+function renderBestNine(year) {
+  var B = computeBestNine(year);
+  if (!B || !B.order.length) return "";
+  /* グラウンドの図 */
+  var spot = { "投手": [150, 150], "捕手": [150, 232], "一塁手": [222, 152], "二塁手": [192, 104], "三塁手": [78, 152], "遊撃手": [108, 104], "左翼手": [52, 58], "中堅手": [150, 30], "右翼手": [248, 58] };
+  var svg = '<svg class="bn-field" viewBox="0 0 300 260" role="img" aria-label="ベストナインの守備位置">'
+    + '<path d="M150 250 L20 120 A184 184 0 0 1 280 120 Z" fill="var(--win-soft)" stroke="var(--border)"/>'
+    + '<path d="M150 236 L214 172 L150 108 L86 172 Z" fill="#E8D3A8" stroke="#C9AE7A"/>'
+    + B.order.map(function (x) {
+      var p = spot[x.pos]; if (!p) return "";
+      return '<g transform="translate(' + p[0] + "," + p[1] + ')"><rect x="-34" y="-13" width="68" height="26" rx="13" fill="var(--scoreboard-bg)"/>'
+        + '<text text-anchor="middle" y="5" font-size="12.5" font-weight="700" fill="#fff">' + esc(playerName(x.pid)) + "</text></g>";
+    }).join("") + "</svg>";
+  var rowsHtml = B.order.map(function (x) {
+    var c = x.r.c, rt = x.r.rt || {};
+    var at = x.atSlot && x.atSlot.ab > 0 ? x.atSlot.h + "/" + x.atSlot.ab : "-";
+    return "<tr><td class=\"mono\"><b>" + x.slot + "</b></td><td>" + BN_SHORT[x.pos] + (x.gamesAt === 0 && x.pos !== "投手" ? "*" : "") + "</td>"
+      + '<td><button class="link-btn" data-action="view-player" data-id="' + esc(x.pid) + '">' + esc(playerName(x.pid)) + "</button></td>"
+      + '<td class="mono">' + bnRate(rt.avg) + '</td><td class="mono">' + bnRate(rt.obp) + '</td><td class="mono">' + (rt.ops != null ? rt.ops.toFixed(3) : "-") + "</td>"
+      + '<td class="mono">' + (c ? c.pa : 0) + '</td><td class="mono">' + at + "</td></tr>";
+  }).join("");
+  var P = B.order.filter(function (x) { return x.pos === "投手"; })[0];
+  var pLine = P && P.pitch ? "投手 " + esc(playerName(P.pid)) + "：" + outsToIpStr(P.pitch.c.outs) + "回 " + P.pitch.c.w + "勝" + P.pitch.c.l + "敗　7回あたりの失点 " + (Math.round(P.pitch.ra * 100) / 100) : "";
+  var slotRows = B.slots.slice(0, 12).map(function (s) {
+    var top = s.topPlayers[0];
+    return '<tr><td class="mono"><b>' + s.slot + '</b></td><td class="mono">' + bnRate(s.rates.avg) + '</td><td class="mono">' + bnRate(s.rates.obp) + '</td><td class="mono">' + (s.rates.ops != null ? s.rates.ops.toFixed(3) : "-") + '</td><td class="mono">' + s.h + "/" + s.ab + "</td><td>" + (top ? esc(playerName(top.id)) + "（" + top.n + "）" : "") + "</td></tr>";
+  }).join("");
+  return '<div class="rv-sec">ベストナイン<small>今年の成績から算出した守備と打順</small></div>'
+    + '<div class="card">' + svg
+    + '<div class="table-scroll"><table class="stat-table bn-table"><thead><tr><th>打順</th><th>守</th><th>選手</th><th>打率</th><th>出塁率</th><th>OPS</th><th>打席</th><th>その打順</th></tr></thead><tbody>' + rowsHtml + "</tbody></table></div>"
+    + (pLine ? '<p class="viz-note">' + pLine + "</p>" : "")
+    + '<p class="viz-note">「その打順」は、その人が今年その打順を打ったときの安打/打数。＊はその位置を今年守っていない人です。</p>'
+    + '<details class="form-table" style="margin-top:8px;"><summary>選び方</summary><p class="title-gap" style="line-height:1.75;margin-top:8px;">'
+    + "対象は規定打席の半分（" + Math.round(B.minPA * 10) / 10 + "打席）以上の人。<br>"
+    + "守備：投手は7回あたりの失点が少ない人。残りの8か所は、今年2試合以上先発で守った位置にだけ入れて、OPS（出塁率＋長打率）の合計が最大になる組み合わせを全通り調べて決めています。<br>"
+    + "打順：OPS上位3人のうち出塁率が最も高い人を1番、長打率が最も高い人を4番、残りを2番。次の2人は出塁率の高いほうを3番、長打率の高いほうを5番。6〜9番はOPS順です。"
+    + "</p></details></div>"
+    + '<div class="card"><div class="section-title" style="margin-top:0;">打順ごとの打率（今年の実績）</div>'
+    + '<div class="table-scroll"><table class="stat-table bn-table"><thead><tr><th>打順</th><th>打率</th><th>出塁率</th><th>OPS</th><th>安打/打数</th><th>最も多く打った人（試合）</th></tr></thead><tbody>' + slotRows + "</tbody></table></div></div>";
+}
+/* ---------- 今年の振り返りページ ----------
    その年の試合だけで集計。チームの1年 → 個人表彰 → ネタ・珍記録 → 一人ひとりの1年 の順に1ページで見せる */
 function yearReviewData(year) {
   var games = sortGamesByDate(gamesForYear(year).filter(function (g) { return gameResult(g); }));
@@ -4475,6 +4625,8 @@ function renderYearReview(year) {
   if (worst) fun.push(rvItem("🌧️", "いちばん悔しかった試合", esc(rvGameLbl(worst)), "来年はリベンジ！", "open-game", ' data-id="' + esc(worst.id) + '"'));
   if (fun.length) html += '<div class="rv-sec">ネタ・珍記録</div><div class="card">' + fun.join("") + "</div>";
 
+  html += renderBestNine(year);
+
   /* ===== 一人ひとりの1年 ===== */
   var titlesBy = {};
   computeTitleBoards(games).boards.forEach(function (b) { if (b.leaders.length <= 3) b.leaders.forEach(function (r) { (titlesBy[r.pid] = titlesBy[r.pid] || []).push(b.t.name); }); });
@@ -4580,6 +4732,13 @@ function buildStorySlides(year, kind) {
   var hbp = rvTop(D.bat, "hbp", 2);
   if (hbp) add('<div class="st-kicker">死球王</div><div class="st-name">' + (hbp.who.length > 3 ? hbp.names : hbp.who.map(stName).join("<br>")) + '</div><div class="st-text">死球 ' + stCount(hbp.v) + "個</div>"
     + '<div class="st-small">痛いのによく塁に出てくれました</div>');
+  /* ベストナイン（打順と守備） */
+  var BN = computeBestNine(year);
+  if (BN && BN.order.length >= 9) add('<div class="st-kicker">' + esc(year) + "年のベストナイン</div>"
+    + '<ul class="st-list st-bn">' + BN.order.map(function (x, k) {
+      return '<li style="animation-delay:' + (0.4 + k * 0.25).toFixed(2) + 's"><span class="st-inn">' + x.slot + "番</span><span class=\"st-bnpos\">" + BN_SHORT[x.pos] + "</span>" + stName(x.pid)
+        + "<small>" + (x.r.rt && x.r.rt.avg != null ? "打率" + fmtRate(x.r.rt.avg) : "") + "</small></li>";
+    }).join("") + "</ul>", "confetti");
   var iron = Object.keys(D.appear).filter(function (pid) { return D.appear[pid] === games.length; });
   if (games.length >= 3 && iron.length) add('<div class="st-kicker">全' + games.length + "試合に出場</div>" + '<div class="st-name" style="font-size:' + (iron.length > 3 ? 30 : 42) + 'px">'
     + iron.map(stName).join("<br>") + '</div><div class="st-small">皆勤賞！</div>');
