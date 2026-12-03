@@ -833,6 +833,11 @@ button.rv-item { cursor: pointer; }
 .st-emoji { font-size: 64px; line-height: 1; margin-bottom: 14px; animation-name: st-emoji !important; animation-duration: .8s !important; }
 @keyframes st-emoji { 0% { opacity: 0; transform: scale(.2) rotate(-30deg); } 60% { opacity: 1; transform: scale(1.25) rotate(10deg); } 100% { opacity: 1; transform: none; } }
 .st-unit { font-size: .42em; margin-left: 6px; }
+.st-abs { margin-top: 18px; }
+.st-abs li { gap: 14px; font-size: 18px; padding: 6px 0; }
+.st-inn { flex: 0 0 2.6em; font-size: 14px; opacity: .75; font-weight: 500; }
+.st-hit { color: #FFE08A; }
+.rv-abs { font-size: 12px; }
 .st-big.st-best { font-family: inherit; font-size: 23px; line-height: 1.5; margin-top: 16px; }
 .st-big.st-pop { animation: st-popk .45s ease-out forwards !important; opacity: 1; }
 @keyframes st-popk { 0% { transform: scale(1); } 40% { transform: scale(1.12); text-shadow: 0 0 30px rgba(255, 255, 255, .6); } 100% { transform: scale(1); } }
@@ -4347,6 +4352,7 @@ function renderHomeYearEnd() {
     + (rows.length ? '<ul class="ye-list">' + rows.join("") + "</ul>" : "")
     + '<p class="ye-msg">' + msg + "<br>一年間ありがとうございました。来年もよろしくお願いします！</p>"
     + '<button type="button" class="ye-review" data-action="open-story" data-year="' + esc(year) + '">▶ ' + esc(year) + '年をストーリーで振り返る</button>'
+    + '<button type="button" class="ye-review ye-review-2" data-action="open-story" data-kind="best" data-year="' + esc(year) + '">▶ みんなのベストゲーム編</button>'
     + '<button type="button" class="ye-review ye-review-2" data-action="open-review" data-year="' + esc(year) + '">振り返りページを開く（飲み会用） ›</button>'
     + '<div class="ye-actions"><button type="button" data-action="home-go-titles" data-year="' + esc(year) + '">タイトルを見る ›</button></div>'
     + "</div>";
@@ -4396,7 +4402,8 @@ function renderYearReview(year) {
   var html = head + '<div class="rv-hero"><div class="ye-tag">' + esc(year) + " SEASON REVIEW</div><h1>" + team + "の" + esc(year) + "年</h1>"
     + '<span class="ye-big">' + rec.w + "勝" + rec.l + "敗" + (rec.t ? rec.t + "分" : "") + "</span>"
     + "<small>" + rec.gp + "試合" + (rec.pct != null ? "　勝率" + fmtRate(rec.pct) : "") + "　得点" + rec.rf + "・失点" + rec.ra + "</small>"
-    + '<button type="button" class="ye-review" data-action="open-story" data-year="' + esc(year) + '">▶ ストーリーで振り返る</button></div>';
+    + '<button type="button" class="ye-review" data-action="open-story" data-year="' + esc(year) + '">▶ ストーリーで振り返る</button>'
+    + '<button type="button" class="ye-review ye-review-2" data-action="open-story" data-kind="best" data-year="' + esc(year) + '">▶ みんなのベストゲーム編</button></div>';
 
   /* ===== チームの1年 ===== */
   var t = [];
@@ -4488,7 +4495,9 @@ function renderYearReview(year) {
       var b = (bg.g.batting || []).filter(function (x) { return x.playerId === pid && n0(x.ab) + n0(x.bb) + n0(x.hbp) + n0(x.sac) + n0(x.sf) > 0; })[0];
       var pp = (bg.g.pitching || []).filter(function (x) { return x.playerId === pid; })[0];
       var line = [b ? battingSummaryLine(b) : "", pp ? pitchingSummaryLine(pp) : ""].filter(Boolean).join(" / ");
-      if (line) bestTxt = "今年のベスト：" + esc(fmtDate(bg.g.date).slice(5)) + " " + esc(bg.g.opponent || "相手") + "戦　" + esc(line);
+      var abList = rvAtbats(bg.g, pid).map(function (x) { return x.inn + "回 " + x.text; }).join("、");
+      if (line) bestTxt = "今年のベスト：" + esc(fmtDate(bg.g.date).slice(5)) + " " + esc(bg.g.opponent || "相手") + "戦　" + esc(line)
+        + (abList ? '<br><span class="rv-abs">' + esc(abList) + "</span>" : "");
     }
     return '<button type="button" class="rv-pl" data-action="view-player" data-id="' + esc(pid) + '">'
       + '<div class="rv-pl-head"><span class="rv-pl-name">' + esc(playerName(pid)) + '</span><span class="rv-pl-gp">' + D.appear[pid] + "試合出場</span></div>"
@@ -4521,7 +4530,24 @@ function stConfetti() {
   }
   return '<div class="st-confetti" aria-hidden="true">' + h + "</div>";
 }
-function buildStorySlides(year) {
+/* その試合の打席の中身：[{ inn: 1, text: "中安（1打点）", hit: true }, ...]。同じ回に2打席あれば2件 */
+function rvAtbats(g, pid) {
+  var out = [];
+  (g.batting || []).forEach(function (b) {
+    if (b.playerId !== pid) return;
+    (b.atbats || []).forEach(function (cell, inn) {
+      if (!cell) return;
+      String(cell).split("・").forEach(function (tok) {
+        var base = stripAtbatRbiMark(tok), rbi = atbatTokenRbi(tok);
+        if (!base) return;
+        out.push({ inn: inn + 1, text: base + (rbi ? "（" + rbi + "打点）" : ""), hit: !!ATBAT_HIT_CLASSES[classifyAtbatToken(tok)] });
+      });
+    });
+  });
+  return out;
+}
+function buildStorySlides(year, kind) {
+  if (kind === "best") return buildBestGameSlides(year);
   var D = yearReviewData(year), games = D.games, S = [];
   if (!games.length) return [{ h: '<div class="st-text">' + esc(year) + "年の試合はまだありません</div>" }];
   var team = esc(STATE.team.name || "チーム"), rec = computeTeamRecord(games);
@@ -4576,24 +4602,6 @@ function buildStorySlides(year) {
       + '<div class="st-big" style="font-size:56px">' + val + "</div>"
       + (others ? '<div class="st-small">' + others + "</div>" : ""), "confetti");
   });
-  /* みんなのベストゲーム：出場の多い順に1人1枚 */
-  var bestLine = function (pid, g) {
-    var bb = (g.batting || []).filter(function (x) { return x.playerId === pid && n0(x.ab) + n0(x.bb) + n0(x.hbp) + n0(x.sac) + n0(x.sf) > 0; })[0];
-    var bp = (g.pitching || []).filter(function (x) { return x.playerId === pid; })[0];
-    return [bb ? battingSummaryLine(bb) : "", bp ? pitchingSummaryLine(bp) : ""].filter(Boolean);
-  };
-  var bestPids = Object.keys(D.bestGame).filter(function (pid) { return D.bestGame[pid].pts > 0 && bestLine(pid, D.bestGame[pid].g).length; })
-    .sort(function (a, b) { return D.appear[b] - D.appear[a]; });
-  if (bestPids.length) add('<div class="st-kicker">ここからは</div><div class="st-name">みんなの<br>ベストゲーム</div>'
-    + '<div class="st-small">' + bestPids.length + "人分</div>", "drum");
-  bestPids.forEach(function (pid) {
-    var g = D.bestGame[pid].g, gt = gameTotals(g), r = gameResult(g);
-    add('<div class="st-kicker">ベストゲーム</div>'
-      + '<div class="st-name st-mvp" style="font-size:52px !important">' + stName(pid) + "</div>"
-      + '<div class="st-text">' + esc(fmtDate(g.date).slice(5)) + " " + esc(g.opponent || "相手") + "戦<br>"
-        + '<span style="opacity:.8;font-size:.8em">' + gt.us + " - " + gt.them + (r === "W" ? " 勝ち" : r === "L" ? " 負け" : " 引き分け") + "</span></div>"
-      + '<div class="st-big st-best">' + bestLine(pid, g).map(esc).join("<br>") + "</div>");
-  });
   var me = getMyPlayerId();
   if (me && D.appear[me]) {
     var c = D.bat.get(me), pp = D.pit.get(me);
@@ -4610,6 +4618,35 @@ function buildStorySlides(year) {
   add('<div class="st-kicker">' + esc(year) + " WRAPPED</div><div class=\"st-name\">今年も一年<br>お疲れ様<br>でした！</div>"
     + '<div class="st-small">来年もよろしくお願いします</div>'
     + (me ? "" : '<div class="st-small" style="font-size:12.5px;opacity:.7">※ 下の「自分」で自分を選ぶと、「あなたの1年」も見られます</div>'), "confetti");
+  return S;
+}
+/* ベストゲーム編：みんなのベストゲームを出場の多い順に1人1枚。打席の中身も出す */
+function buildBestGameSlides(year) {
+  var D = yearReviewData(year), S = [];
+  var add = function (h, fx) { S.push({ h: h, fx: fx || "" }); };
+  var bestLine = function (pid, g) {
+    var bb = (g.batting || []).filter(function (x) { return x.playerId === pid && n0(x.ab) + n0(x.bb) + n0(x.hbp) + n0(x.sac) + n0(x.sf) > 0; })[0];
+    var bp = (g.pitching || []).filter(function (x) { return x.playerId === pid; })[0];
+    return { bat: bb ? battingSummaryLine(bb) : "", pit: bp ? pitchingSummaryLine(bp) : "" };
+  };
+  var pids = Object.keys(D.bestGame).filter(function (pid) { var l = bestLine(pid, D.bestGame[pid].g); return D.bestGame[pid].pts > 0 && (l.bat || l.pit); })
+    .sort(function (a, b) { return D.appear[b] - D.appear[a]; });
+  if (!pids.length) return [{ h: '<div class="st-text">' + esc(year) + "年の試合はまだありません</div>" }];
+  add('<div class="st-kicker">' + esc(year) + " WRAPPED</div>" + '<div class="st-name">みんなの<br>ベストゲーム</div>'
+    + '<div class="st-small">' + pids.length + "人分　タップで次へ ›</div><div class=\"st-small st-note\">※敬称略</div>", "drum");
+  pids.forEach(function (pid) {
+    var g = D.bestGame[pid].g, gt = gameTotals(g), r = gameResult(g), l = bestLine(pid, g);
+    var abs = rvAtbats(g, pid);
+    var abHtml = abs.length ? '<ul class="st-list st-abs">' + abs.map(function (x, k) {
+      return '<li style="animation-delay:' + (1.0 + k * 0.22).toFixed(2) + 's"><span class="st-inn">' + x.inn + "回</span>"
+        + '<span class="' + (x.hit ? "st-hit" : "") + '">' + esc(x.text) + "</span></li>";
+    }).join("") + "</ul>" : "";
+    add('<div class="st-kicker">' + esc(fmtDate(g.date).slice(5)) + " " + esc(g.opponent || "相手") + "戦　" + gt.us + " - " + gt.them + (r === "W" ? " 勝ち" : r === "L" ? " 負け" : " 引き分け") + "</div>"
+      + '<div class="st-name st-mvp" style="font-size:50px !important">' + stName(pid) + "</div>"
+      + '<div class="st-text">' + esc(l.bat || l.pit) + (l.bat && l.pit ? '<br><span style="font-size:.8em">' + esc(l.pit) + "</span>" : "") + "</div>"
+      + abHtml);
+  });
+  add('<div class="st-kicker">' + esc(year) + " WRAPPED</div><div class=\"st-name\">来年も<br>いい試合を！</div>", "confetti");
   return S;
 }
 /* めくった直後：数字を0から数え上げる */
@@ -4636,7 +4673,7 @@ function storyAfterRender() {
 }
 function renderStory() {
   if (!UI.story) return "";
-  var S = buildStorySlides(UI.story.year), i = Math.min(UI.story.i, S.length - 1);
+  var S = buildStorySlides(UI.story.year, UI.story.kind), i = Math.min(UI.story.i, S.length - 1);
   var fx = S[i].fx || "";
   return '<div class="story' + (fx ? " st-fx-" + fx : "") + '" style="background-image:' + STORY_BG[i % STORY_BG.length] + '" role="dialog" aria-label="' + esc(UI.story.year) + '年の振り返り">'
     + '<div class="story-bars">' + S.map(function (x, k) { return '<span class="' + (k < i ? "done" : k === i ? "on" : "") + '"></span>'; }).join("") + "</div>"
@@ -9929,11 +9966,11 @@ function onAppClick(e) {
     UI.reviewYear = el.getAttribute("data-year"); UI.tab = "games"; UI.currentGameId = null;
     renderApp(); window.scrollTo(0, 0);
   } else if (action === "open-story") {
-    UI.story = { year: el.getAttribute("data-year"), i: 0 };
+    UI.story = { year: el.getAttribute("data-year"), i: 0, kind: el.getAttribute("data-kind") || "" };
     renderApp();
   } else if (action === "story-next" || action === "story-prev") {
     if (UI.story) {
-      var stN = buildStorySlides(UI.story.year).length;
+      var stN = buildStorySlides(UI.story.year, UI.story.kind).length;
       UI.story.i += action === "story-next" ? 1 : -1;
       if (UI.story.i >= stN) UI.story = null; else if (UI.story.i < 0) UI.story.i = 0;
     }
