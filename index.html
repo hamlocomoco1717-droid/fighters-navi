@@ -853,6 +853,7 @@ button.rv-item { cursor: pointer; }
 .sal-pay { font-family: "Oswald", sans-serif; font-size: 24px; font-weight: 700; line-height: 1.15; }
 .sal-diff { font-size: 12.5px; color: var(--ink-muted); } .sal-diff.up { color: var(--win); } .sal-diff.down { color: var(--loss); }
 .sal-st { font-size: 12.5px; color: var(--ink-muted); }
+.sal-ttl { color: var(--tie); font-weight: 700; }
 .sal-cm { font-size: 13px; line-height: 1.6; margin-top: 2px; }
 .sal-react { font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-top: 4px; }
 .bn-field { display: block; width: 100%; max-width: 420px; margin: 0 auto 12px; }
@@ -4541,17 +4542,21 @@ function renderBestNine(year) {
 var SAL_AVG = 8706;                   /* ホークスの平均年俸（万円）。総額＝これ×その年の人数 */
 var SAL_MIN = 500;                    /* AIの最低保証（万円） */
 var SAL_ROOKIE = 1500;                /* 前の年に出ていない人の「今季の年俸」（新入団扱い・万円） */
+function salRound(man) { return Math.max(100, Math.round(man / 100) * 100); }
 function salFmt(man) {
-  man = Math.round(man / 10) * 10;
+  man = Math.round(man / 100) * 100;
   var oku = Math.floor(man / 10000), rest = man % 10000;
   return (oku ? oku + "億" : "") + (rest ? rest.toLocaleString("ja-JP") + "万" : "") + "円";
 }
 function salaryTable(games, total) {
   var rows = computeMvpPoints(games).filter(function (r) { return r.pts > 0; });
-  var w = rows.map(function (r) { return Math.pow(r.pts, 1.3); });
+  /* タイトル料：獲ったタイトル1つにつき取り分を3割増し（並んで獲った人も同じ） */
+  var titles = {};
+  computeTitleBoards(games).boards.forEach(function (b) { if (b.leaders.length <= 3) b.leaders.forEach(function (r) { (titles[r.pid] = titles[r.pid] || []).push(b.t.name); }); });
+  var w = rows.map(function (r) { return Math.pow(r.pts, 1.3) * (1 + 0.3 * (titles[r.pid] || []).length); });
   var sum = w.reduce(function (a, b) { return a + b; }, 0) || 1;
   var pool = (total || SAL_AVG * rows.length) - SAL_MIN * rows.length, out = {};
-  rows.forEach(function (r, i) { out[r.pid] = { pay: SAL_MIN + pool * w[i] / sum, r: r }; });
+  rows.forEach(function (r, i) { out[r.pid] = { pay: SAL_MIN + pool * w[i] / sum, r: r, titles: titles[r.pid] || [] }; });
   return out;
 }
 /* 契約更改のリアクションと選手コメント（AIが描くイメージ）。成績に「ネタ」がある人は半分くらいの確率でユーモアのあるコメントにする */
@@ -4588,6 +4593,7 @@ function salaryComment(pid, prev, next, cur, old, team) {
   if (bat && bat.hr) why.push(bat.hr + "本塁打");
   if (bat && bat.rbi) why.push(bat.rbi + "打点");
   if (pit && pit.w) why.push(pit.w + "勝");
+  var ttl = cur.titles || [];
   var tag, cls, key;
   if (!old) { tag = "新加入"; cls = next >= prev ? "up" : ""; key = cls ? "新加入up" : "新加入"; }
   else if (pct >= 100) { tag = key = "倍増"; cls = "up"; }
@@ -4609,7 +4615,8 @@ function salaryComment(pid, prev, next, cur, old, team) {
   if (gp > 0 && gp < team.games * 0.4 && cls === "up") jokes.push("出た試合だけ見てもらえたなら、来年も少なめで（笑）");
   if (avg === 0 && bat.ab >= 3) jokes.push("来年は1本打ちます。それだけです");
   if (bat && bat.sb >= 5) jokes.push("走った分、足代も入れてほしいです");
-  return { tag: tag, cls: cls, key: key, jokes: jokes, stats: why.slice(0, 3).join("・"), react: salPick(SAL_REACT[key], pid) };
+  if (ttl.length) jokes.unshift(ttl[0] + "のタイトル料、ちゃんと入ってますよね？");
+  return { tag: tag, cls: cls, key: key, jokes: jokes, titles: ttl, stats: why.slice(0, 3).join("・"), react: salPick(SAL_REACT[key], pid) };
 }
 function renderSalaryPage(year) {
   var head = '<div class="page-head"><div><button class="link-btn" data-action="close-salary">← ' + esc(year) + "年の振り返りへ戻る</button></div></div>";
@@ -4629,9 +4636,9 @@ function renderSalaryPage(year) {
   var trt = battingRates(tb), perGame = n0(STATE.team.inningsPerGame) || 7;
   var team = { obp: trt.obp || 0, slg: trt.slg || 0, soRate: tb.pa ? tb.so / tb.pa : 0, ra: to ? tr * perGame / (to / 3) : null, perGame: perGame, games: games.length };
   var list = Object.keys(now).map(function (pid) {
-    var prev = before[pid] ? before[pid].pay : SAL_ROOKIE, next = now[pid].pay;
+    var prev = salRound(before[pid] ? before[pid].pay : SAL_ROOKIE), next = salRound(now[pid].pay);
     /* 減額制限を超える分も「AIの提示額」としてそのまま見せる */
-    var cm = salaryComment(pid, prev, next, { bat: bat.get(pid), pit: pit.get(pid) }, before[pid] ? { bat: pbat.get(pid) } : null, team);
+    var cm = salaryComment(pid, prev, next, { bat: bat.get(pid), pit: pit.get(pid), titles: now[pid].titles }, before[pid] ? { bat: pbat.get(pid) } : null, team);
     return { pid: pid, prev: prev, next: next, cm: cm, isNew: !before[pid] };
   }).sort(function (a, b) { return b.next - a.next; });
   /* コメントはページの中で同じ言い回しが続かないよう順番に配る。ネタがある人は2人に1人をユーモア枠に */
@@ -4653,7 +4660,7 @@ function renderSalaryPage(year) {
       + '<span class="sal-main"><span class="sal-name">' + esc(playerName(x.pid)) + '<span class="sal-tag ' + x.cm.cls + '">' + x.cm.tag + "</span></span>"
       + '<span class="sal-pay">' + salFmt(x.next) + "</span>"
       + '<span class="sal-diff ' + (diff >= 0 ? "up" : "down") + '">' + (x.isNew ? "今季 " + salFmt(x.prev) + "（新加入扱い）" : "今季 " + salFmt(x.prev) + " から　" + (diff >= 0 ? "▲" : "▼") + salFmt(Math.abs(diff)) + "（" + (pct >= 0 ? "+" : "") + pct + "%）") + "</span>"
-      + (x.cm.stats ? '<span class="sal-st">' + esc(x.cm.stats) + "</span>" : "")
+      + (x.cm.stats ? '<span class="sal-st">' + esc(x.cm.stats) + (x.cm.titles.length ? '　<b class="sal-ttl">' + esc(x.cm.titles.join("・")) + "</b>" : "") + "</span>" : "")
       + '<span class="sal-react">' + esc(x.cm.react) + "</span>"
       + '<span class="sal-cm">「' + esc(x.cm.say) + "」</span></span></button>";
   }).join("");
@@ -4662,7 +4669,7 @@ function renderSalaryPage(year) {
     + '<span class="ye-big" style="font-size:34px">' + salFmt(total) + "</span><small>" + esc(Number(year) + 1) + "年の年俸総額（推定・" + list.length + "人）</small></div>"
     + '<div class="card sal-note"><b>※ジョークです。実際のお金は1円も動きません。</b><br>'
     + "1人あたりの人件費を、ホークスと同じにしました。選手会が発表した2026年のホークスの平均年俸8,706万円に、うちの人数をかけた額を総額にしています。<br>"
-    + "この総額を、今年の活躍（塁打・打点・四球・盗塁・投球回・奪三振・勝ち・セーブ、失点は引く、出場1試合ごとに＋1）の比で分けています。昨年（" + esc(prevYear) + "年）の成績も同じ計算にかけて「今季の年俸」とし、そこからのアップ・ダウンを出しています。昨年出ていない人は新加入扱い（今季" + salFmt(SAL_ROOKIE) + "）です。<br>"
+    + "この総額を、今年の活躍（塁打・打点・四球・盗塁・投球回・奪三振・勝ち・セーブ、失点は引く、出場1試合ごとに＋1）の比で分けています。タイトルを獲った人は、1つにつき取り分が3割増し（タイトル料）。金額は100万円単位です。昨年（" + esc(prevYear) + "年）の成績も同じ計算にかけて「今季の年俸」とし、そこからのアップ・ダウンを出しています。昨年出ていない人は新加入扱い（今季" + salFmt(SAL_ROOKIE) + "）です。<br>"
     + "サインのときのリアクションと選手コメントは、AIが描いたイメージです。本人の言葉ではありません。<br>"
     + "NPBには「減額制限」があり、今の年俸が1億円を超える人は40%まで、1億円以下の人は25%までしか下げられません。超える提示には選手の同意が必要で、断れば自由契約を選べます。<br>※敬称略</div>"
     + '<div class="card">' + cards + "</div>";
