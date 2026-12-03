@@ -4535,10 +4535,10 @@ function renderBestNine(year) {
 }
 
 /* ---------- ジョーク：AI GMが考えるみんなの年俸 ----------
-   人件費の総額はホークスとだいたい同じにする：選手会調べの2026年平均年俸8,706万円 × 支配下の上限70人 ≒ 61億円（仮定）。
+   1人あたりの人件費をホークスと同じにする：選手会調べの2026年平均年俸8,706万円 × その年の人数を総額にする。
    その年の活躍点（試合の活躍点と同じ式）の1.3乗の比で総額を分ける（活躍した人ほど多くもらえるように）。前の年も同じやり方で出して「今季の年俸」とし、
    NPBの減額制限（今の年俸が1億円超なら40%、1億円以下なら25%まで。超える提示は選手の同意が必要）に当てはめてコメントを付ける */
-var SAL_TOTAL = 8706 * 70;           /* 万円 */
+var SAL_AVG = 8706;                   /* ホークスの平均年俸（万円）。総額＝これ×その年の人数 */
 var SAL_MIN = 500;                    /* AIの最低保証（万円） */
 var SAL_ROOKIE = 1500;                /* 前の年に出ていない人の「今季の年俸」（新入団扱い・万円） */
 function salFmt(man) {
@@ -4546,11 +4546,11 @@ function salFmt(man) {
   var oku = Math.floor(man / 10000), rest = man % 10000;
   return (oku ? oku + "億" : "") + (rest ? rest.toLocaleString("ja-JP") + "万" : "") + "円";
 }
-function salaryTable(games) {
+function salaryTable(games, total) {
   var rows = computeMvpPoints(games).filter(function (r) { return r.pts > 0; });
   var w = rows.map(function (r) { return Math.pow(r.pts, 1.3); });
   var sum = w.reduce(function (a, b) { return a + b; }, 0) || 1;
-  var pool = SAL_TOTAL - SAL_MIN * rows.length, out = {};
+  var pool = (total || SAL_AVG * rows.length) - SAL_MIN * rows.length, out = {};
   rows.forEach(function (r, i) { out[r.pid] = { pay: SAL_MIN + pool * w[i] / sum, r: r }; });
   return out;
 }
@@ -4617,7 +4617,10 @@ function renderSalaryPage(year) {
   var prevYear = String(Number(year) - 1);
   var prevGames = gamesForYear(prevYear).filter(function (g) { return gameResult(g); });
   if (!games.length) return head + '<div class="empty-state"><div class="display">' + esc(year) + "年の試合はまだありません</div></div>";
-  var now = salaryTable(games), before = prevGames.length ? salaryTable(prevGames) : {};
+  /* 昨年も今年と同じ総額で分ける（チーム全体の増減ではなく、その人の活躍の変化でアップ・ダウンが決まるように） */
+  var now = salaryTable(games), nowTotal = 0;
+  Object.keys(now).forEach(function (k) { nowTotal += now[k].pay; });
+  var before = prevGames.length ? salaryTable(prevGames, nowTotal) : {};
   var bat = computeBattingAgg(games), pbat = computeBattingAgg(prevGames), pit = computePitchingAgg(games);
   /* チームの平均（要望の物差し） */
   var tb = { ab: 0, h: 0, d2: 0, d3: 0, hr: 0, bb: 0, hbp: 0, sf: 0, so: 0, pa: 0 }, tr = 0, to = 0;
@@ -4658,7 +4661,7 @@ function renderSalaryPage(year) {
     + '<div class="rv-hero"><div class="ye-tag">JOKE PAGE</div><h1>AI GMが考える<br>みんなの年俸</h1>'
     + '<span class="ye-big" style="font-size:34px">' + salFmt(total) + "</span><small>" + esc(Number(year) + 1) + "年の年俸総額（推定・" + list.length + "人）</small></div>"
     + '<div class="card sal-note"><b>※ジョークです。実際のお金は1円も動きません。</b><br>'
-    + "人件費の総額は、ホークスとだいたい同じにしました。選手会が発表した2026年のホークスの平均年俸8,706万円に、支配下の上限70人をかけて約61億円としています。<br>"
+    + "1人あたりの人件費を、ホークスと同じにしました。選手会が発表した2026年のホークスの平均年俸8,706万円に、うちの人数をかけた額を総額にしています。<br>"
     + "この総額を、今年の活躍（塁打・打点・四球・盗塁・投球回・奪三振・勝ち・セーブ、失点は引く、出場1試合ごとに＋1）の比で分けています。昨年（" + esc(prevYear) + "年）の成績も同じ計算にかけて「今季の年俸」とし、そこからのアップ・ダウンを出しています。昨年出ていない人は新加入扱い（今季" + salFmt(SAL_ROOKIE) + "）です。<br>"
     + "サインのときのリアクションと選手コメントは、AIが描いたイメージです。本人の言葉ではありません。<br>"
     + "NPBには「減額制限」があり、今の年俸が1億円を超える人は40%まで、1億円以下の人は25%までしか下げられません。超える提示には選手の同意が必要で、断れば自由契約を選べます。<br>※敬称略</div>"
