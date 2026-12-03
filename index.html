@@ -4365,7 +4365,7 @@ function renderHomeYearEnd() {
 
 
 /* ---------- ベストナイン（その年の成績から算出） ----------
-   守備：投手は投球成績（7回あたりの失点が少ない・投球回が多い）で1人。残り8つの守備位置は、
+   守備：投手はその年いちばん多く先発した人。残り8つの守備位置は、
      その年に先発で2試合以上守った位置（足りなければ1試合以上）にだけ入れ、OPS（出塁率＋長打率）の合計が
      いちばん大きくなる組み合わせを全通り調べて選ぶ（同じ人は1か所だけ）。
    打順：セイバーメトリクスの定番の考え方。OPS上位3人のうち出塁率が最も高い人を1番、長打率が高い人を4番、残りを2番。
@@ -4386,13 +4386,13 @@ function computeBestNine(year) {
   if (pool.length < 9) pool = rows.slice(0, Math.max(9, pool.length));
   var byPid = {}; rows.forEach(function (r) { byPid[r.pid] = r; });
 
-  /* 投手 */
-  var minOuts = regulationIP(games) * 3 / 2, pits = [];
-  pit.forEach(function (c, pid) { if (c.outs > 0) pits.push({ pid: pid, c: c, ra: c.r * perGame / (c.outs / 3) }); });
-  var qp = pits.filter(function (p) { return p.c.outs >= minOuts; });
-  if (!qp.length) qp = pits;
-  qp.sort(function (a, b) { return a.ra - b.ra || b.c.outs - a.c.outs; });
-  var P = qp[0] || null;
+  /* 投手：その年いちばん多く先発した人（各試合で最初に投げた人を先発とする）。並んだら投球回の多い人 */
+  var starts = {};
+  games.forEach(function (g) { var f = (g.pitching || []).filter(function (x) { return x.playerId; })[0]; if (f) starts[f.playerId] = (starts[f.playerId] || 0) + 1; });
+  var pits = [];
+  pit.forEach(function (c, pid) { if (c.outs > 0) pits.push({ pid: pid, c: c, gs: starts[pid] || 0, ra: c.r * perGame / (c.outs / 3) }); });
+  pits.sort(function (a, b) { return b.gs - a.gs || b.c.outs - a.c.outs; });
+  var P = pits[0] || null;
 
   /* 守備8か所：守った試合数で候補を決め、OPS合計が最大になる割り当てを全通り調べる（位置のビットで動的計画法） */
   var cand = pool.filter(function (r) { return !P || r.pid !== P.pid; });
@@ -4491,7 +4491,7 @@ function renderBestNine(year) {
       + '<td class="mono">' + (c ? c.pa : 0) + '</td><td class="mono">' + at + "</td></tr>";
   }).join("");
   var P = B.order.filter(function (x) { return x.pos === "投手"; })[0];
-  var pLine = P && P.pitch ? "投手 " + esc(playerName(P.pid)) + "：" + outsToIpStr(P.pitch.c.outs) + "回 " + P.pitch.c.w + "勝" + P.pitch.c.l + "敗　7回あたりの失点 " + (Math.round(P.pitch.ra * 100) / 100) : "";
+  var pLine = P && P.pitch ? "投手 " + esc(playerName(P.pid)) + "：先発" + P.pitch.gs + "試合　" + outsToIpStr(P.pitch.c.outs) + "回 " + P.pitch.c.w + "勝" + P.pitch.c.l + "敗" : "";
   var slotRows = B.slots.slice(0, 12).map(function (s) {
     var top = s.topPlayers[0];
     return '<tr><td class="mono"><b>' + s.slot + '</b></td><td class="mono">' + bnRate(s.rates.avg) + '</td><td class="mono">' + bnRate(s.rates.obp) + '</td><td class="mono">' + (s.rates.ops != null ? s.rates.ops.toFixed(3) : "-") + '</td><td class="mono">' + s.h + "/" + s.ab + "</td><td>" + (top ? esc(playerName(top.id)) + "（" + top.n + "）" : "") + "</td></tr>";
@@ -4503,7 +4503,7 @@ function renderBestNine(year) {
     + '<p class="viz-note">「その打順」は、その人が今年その打順を打ったときの安打/打数。＊はその位置を今年守っていない人です。</p>'
     + '<details class="form-table" style="margin-top:8px;"><summary>選び方</summary><p class="title-gap" style="line-height:1.75;margin-top:8px;">'
     + "対象は規定打席の半分（" + Math.round(B.minPA * 10) / 10 + "打席）以上の人。<br>"
-    + "守備：投手は7回あたりの失点が少ない人。残りの8か所は、今年2試合以上先発で守った位置にだけ入れて、OPS（出塁率＋長打率）の合計が最大になる組み合わせを全通り調べて決めています。<br>"
+    + "守備：投手は今年いちばん多く先発した人。残りの8か所は、今年2試合以上先発で守った位置にだけ入れて、OPS（出塁率＋長打率）の合計が最大になる組み合わせを全通り調べて決めています。<br>"
     + "打順：OPS上位3人のうち出塁率が最も高い人を1番、長打率が最も高い人を4番、残りを2番。次の2人は出塁率の高いほうを3番、長打率の高いほうを5番。6〜9番はOPS順です。"
     + "</p></details></div>"
     + '<div class="card"><div class="section-title" style="margin-top:0;">打順ごとの打率（今年の実績）</div>'
