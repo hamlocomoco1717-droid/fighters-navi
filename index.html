@@ -823,6 +823,39 @@ button.rv-item { cursor: pointer; }
 .st-list { list-style: none; margin: 16px 0 0; padding: 0; counter-reset: st; }
 .st-list li { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 17px; font-weight: 700; border-bottom: 1px solid rgba(255, 255, 255, .2); }
 .st-list li small { margin-left: auto; font-size: 14px; opacity: .85; font-weight: 500; white-space: nowrap; }
+.story { background-size: 220% 220%; animation: st-bg 9s ease-in-out infinite alternate; }
+@keyframes st-bg { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
+.st-orb { position: absolute; border-radius: 50%; filter: blur(40px); opacity: .45; pointer-events: none; }
+.st-orb1 { width: 260px; height: 260px; background: rgba(255, 255, 255, .35); top: -60px; left: -80px; animation: st-float1 7s ease-in-out infinite alternate; }
+.st-orb2 { width: 320px; height: 320px; background: rgba(232, 197, 108, .45); bottom: -90px; right: -110px; animation: st-float2 9s ease-in-out infinite alternate; }
+@keyframes st-float1 { to { transform: translate(120px, 160px) scale(1.2); } }
+@keyframes st-float2 { to { transform: translate(-140px, -120px) scale(.85); } }
+.st-emoji { font-size: 64px; line-height: 1; margin-bottom: 14px; animation-name: st-emoji !important; animation-duration: .8s !important; }
+@keyframes st-emoji { 0% { opacity: 0; transform: scale(.2) rotate(-30deg); } 60% { opacity: 1; transform: scale(1.25) rotate(10deg); } 100% { opacity: 1; transform: none; } }
+.st-unit { font-size: .42em; margin-left: 6px; }
+.st-big.st-pop { animation: st-popk .45s ease-out forwards !important; opacity: 1; }
+@keyframes st-popk { 0% { transform: scale(1); } 40% { transform: scale(1.12); text-shadow: 0 0 30px rgba(255, 255, 255, .6); } 100% { transform: scale(1); } }
+.st-dots { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; opacity: 1 !important; animation: none !important; }
+.st-dots i { width: 18px; height: 18px; border-radius: 50%; background: var(--tie); opacity: 0; animation: st-dot .35s cubic-bezier(.3, 1.6, .5, 1) forwards; box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
+.st-dots i.w { background: #4FD18B; } .st-dots i.l { background: #FF6B6B; }
+@keyframes st-dot { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
+.st-list li { opacity: 0; animation: st-li .5s ease-out forwards; }
+@keyframes st-li { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: none; } }
+.st-wait { display: inline-block; animation: st-blink 1s steps(2) infinite; }
+@keyframes st-blink { 50% { opacity: 0; } }
+.st-fx-drum .st-emoji { animation: st-emoji .8s forwards, st-drum .18s .8s linear infinite alternate !important; }
+@keyframes st-drum { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+.st-fx-shake .st-big { animation-name: st-in, st-shake !important; animation-duration: .6s, .5s !important; animation-delay: .3s, 1.9s !important; animation-fill-mode: forwards, none !important; }
+@keyframes st-shake { 0%, 100% { transform: none; } 20% { transform: translate(-6px, 2px) rotate(-2deg); } 40% { transform: translate(6px, -2px) rotate(2deg); } 60% { transform: translate(-4px, 0); } 80% { transform: translate(4px, 0); } }
+.st-mvp { font-size: 60px !important; animation-name: st-mvp !important; animation-duration: 1s !important; text-shadow: 0 0 24px rgba(232, 197, 108, .8); }
+@keyframes st-mvp { 0% { opacity: 0; transform: scale(2.4); filter: blur(12px); } 70% { opacity: 1; transform: scale(.95); filter: none; } 100% { opacity: 1; transform: none; } }
+.st-confetti { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.st-confetti i { position: absolute; top: -20px; width: 9px; height: 14px; opacity: 0; animation-name: st-fall; animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes st-fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 1; transform: translateY(110vh) rotate(720deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .story, .st-orb, .st-body > *, .st-emoji, .st-dots i, .st-list li, .st-wait, .st-mvp { animation: none !important; opacity: 1 !important; }
+  .st-confetti { display: none; }
+}
 .st-tap { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 12px; opacity: .6; z-index: 1; pointer-events: none; }
 .ye-actions button { flex: 1 1 auto; padding: 8px 12px; border: 1px solid var(--scoreboard-line); border-radius: 8px; background: rgba(255, 255, 255, 0.06); color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
 .ht-rec { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 6px; padding: 7px 10px; border: 0; border-radius: 8px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
@@ -3823,6 +3856,7 @@ function renderApp() {
     var br = bar.getBoundingClientRect(), or = on.getBoundingClientRect();
     if (or.right > br.right || or.left < br.left) bar.scrollLeft += or.left - br.left - 8;
   });
+  storyAfterRender();
   if (UI.scrollAfterEdit && !UI.confirmDialog) {
     var sae = UI.scrollAfterEdit;
     UI.scrollAfterEdit = null;
@@ -4304,9 +4338,9 @@ function renderHomeYearEnd() {
   if (ms.length) row("記録達成", ms.map(function (it) { return esc(it.text); }).join("<br>"));
 
   var pctTxt = rec.pct != null ? "勝率" + fmtRate(rec.pct) : "";
-  var msg = rec.w > rec.l ? "勝ち越しのシーズンでした！"
-    : rec.w === rec.l ? "五分の星で走りきったシーズンでした！"
-    : "悔しい試合もありましたが、最後まで全員で戦いきりました！";
+  var msg = rec.w > rec.l ? "勝ち越しで終われました！"
+    : rec.w === rec.l ? "勝ち負け五分の1年でした。"
+    : "負け越しでしたが、来年巻き返しましょう！";
   return '<div class="yearend">'
     + '<button type="button" class="ye-close" data-action="home-yearend-close" data-year="' + esc(year) + '" aria-label="閉じる">×</button>'
     + '<div class="ye-tag">' + esc(year) + "年シーズンまとめ</div>"
@@ -4314,7 +4348,7 @@ function renderHomeYearEnd() {
     + '<div class="ye-record"><span class="ye-big">' + rec.w + "勝" + rec.l + "敗" + (rec.t ? rec.t + "分" : "") + "</span>"
       + "<small>" + rec.gp + "試合" + (pctTxt ? "　" + pctTxt : "") + "　得点" + rec.rf + "・失点" + rec.ra + "</small></div>"
     + (rows.length ? '<ul class="ye-list">' + rows.join("") + "</ul>" : "")
-    + '<p class="ye-msg">' + msg + "<br>" + esc(STATE.team.name || "チーム") + "のみなさん、一年間ありがとうございました。来シーズンもよろしくお願いします！</p>"
+    + '<p class="ye-msg">' + msg + "<br>一年間ありがとうございました。来年もよろしくお願いします！</p>"
     + '<button type="button" class="ye-review" data-action="open-story" data-year="' + esc(year) + '">▶ ' + esc(year) + '年をストーリーで振り返る</button>'
     + '<button type="button" class="ye-review ye-review-2" data-action="open-review" data-year="' + esc(year) + '">📖 振り返りページを開く（飲み会用） ›</button>'
     + '<div class="ye-actions"><button type="button" data-action="home-go-titles" data-year="' + esc(year) + '">タイトルを見る ›</button>'
@@ -4419,9 +4453,8 @@ function renderYearReview(year) {
   /* ===== ネタ・珍記録 ===== */
   var fun = [];
   var push = function (emoji, label, r, unit, sub) { if (r) fun.push(rvItem(emoji, label, r.names + "　" + r.v + unit, sub || "")); };
-  push("🌪️", "三振王（ナイススイング賞）", rvTop(D.bat, "so"), "三振", "思い切りのいいスイングの証拠です");
   push("🙏", "選球眼王（四球の数）", rvTop(D.bat, "bb"), "四球", "");
-  push("🩹", "体を張ったで賞（死球の数）", rvTop(D.bat, "hbp"), "死球", "痛かったけどナイス出塁！");
+  push("🩹", "死球王", rvTop(D.bat, "hbp"), "死球", "痛いのによく塁に出てくれました");
   push("🔧", "犠打職人", rvTop(D.bat, "sac"), "犠打", "");
   push("🏃", "走って散ったで賞（盗塁死）", rvTop(D.bat, "cs"), "回", "");
   var maxH = null;
@@ -4436,7 +4469,7 @@ function renderYearReview(year) {
     theirs.forEach(function (v, i) { if (!bigThem || n0(v) > bigThem.v) bigThem = { v: n0(v), i: i, g: g }; });
   });
   if (bigUs && bigUs.v >= 3) fun.push(rvItem("🌋", "1イニング最多得点", (bigUs.i + 1) + "回に" + bigUs.v + "点", esc(rvGameLbl(bigUs.g)), "open-game", ' data-id="' + esc(bigUs.g.id) + '"'));
-  if (bigThem && bigThem.v >= 3) fun.push(rvItem("😱", "悪夢のイニング", (bigThem.i + 1) + "回に" + bigThem.v + "失点", esc(rvGameLbl(bigThem.g)) + "　…忘れましょう！", "open-game", ' data-id="' + esc(bigThem.g.id) + '"'));
+  if (bigThem && bigThem.v >= 3) fun.push(rvItem("😱", "悪夢のイニング", (bigThem.i + 1) + "回に" + bigThem.v + "失点", esc(rvGameLbl(bigThem.g)) + "　…忘れましょう", "open-game", ' data-id="' + esc(bigThem.g.id) + '"'));
   var losses = games.filter(function (g) { return gameResult(g) === "L"; });
   var worst = losses.slice().sort(function (a, b) { var x = gameTotals(a), y = gameTotals(b); return (y.them - y.us) - (x.them - x.us); })[0];
   if (worst) fun.push(rvItem("🌧️", "いちばん悔しかった試合", esc(rvGameLbl(worst)), "来年はリベンジ！", "open-game", ' data-id="' + esc(worst.id) + '"'));
@@ -4477,7 +4510,7 @@ function renderYearReview(year) {
   }).join("");
   html += '<div class="rv-sec">👥 一人ひとりの1年<small>出場の多い順。押すと選手ページを開きます</small></div><div class="rv-players">' + cards + "</div>";
 
-  html += '<div class="rv-end"><b>' + esc(year) + "年もお疲れ様でした！</b><br>" + team + "のみなさん、一年間ありがとうございました。<br>来シーズンも楽しく、全員で勝ちにいきましょう！🍻</div>";
+  html += '<div class="rv-end"><b>' + esc(year) + "年もお疲れ様でした！</b><br>一年間ありがとうございました。<br>来年もよろしくお願いします🍻</div>";
   return html;
 }
 
@@ -4488,89 +4521,125 @@ var STORY_BG = [
   "linear-gradient(160deg,#C7A24C,#6B4E12)", "linear-gradient(160deg,#5B3FA8,#1E1450)", "linear-gradient(160deg,#E0603A,#7A1E3A)",
   "linear-gradient(160deg,#0E7C86,#0B2E4A)", "linear-gradient(160deg,#D94F8C,#4A1A5A)"
 ];
+/* 文中の呼び方：選手は「〇〇さん」、書く人（木村）だけ「さん」なし（CLAUDE.md） */
+var STORY_WRITER = "木村";
+function stName(pid) { var n = playerName(pid); return esc(n === STORY_WRITER ? n : n + "さん"); }
+/* 数字はめくったときに0から数え上げる（JSが動かないときは最初から最終の数字） */
+function stCount(n) { return '<span class="st-count" data-to="' + n + '">' + n + "</span>"; }
+function stEmoji(e) { return '<div class="st-emoji">' + e + "</div>"; }
+function stConfetti() {
+  var cols = ["#E8C56C", "#fff", "#4FD18B", "#FF6B6B", "#6BB8FF", "#FF9F43"], h = "";
+  for (var k = 0; k < 46; k++) {
+    h += '<i style="left:' + ((k * 37) % 100) + "%;background:" + cols[k % cols.length] + ";animation-delay:" + ((k * 0.13) % 2.4).toFixed(2) + "s;animation-duration:" + (2.6 + (k % 5) * 0.35).toFixed(2) + "s;" + (k % 3 ? "" : "border-radius:50%;") + '"></i>';
+  }
+  return '<div class="st-confetti" aria-hidden="true">' + h + "</div>";
+}
 function buildStorySlides(year) {
   var D = yearReviewData(year), games = D.games, S = [];
   if (!games.length) return [{ h: '<div class="st-text">' + esc(year) + "年の試合はまだありません</div>" }];
   var team = esc(STATE.team.name || "チーム"), rec = computeTeamRecord(games);
-  var add = function (h) { S.push({ h: h }); };
-  add('<div class="st-kicker">' + esc(year) + " WRAPPED</div>" + '<div class="st-name">' + team + "の<br>" + esc(year) + "年を<br>振り返ろう</div>" + '<div class="st-small">タップで次へ ›</div>');
-  add('<div class="st-kicker">今年、' + team + "が戦った試合は</div>" + '<div class="st-big">' + rec.gp + '</div><div class="st-text">試合</div>'
-    + '<div class="st-small">取った点は全部で <b>' + rec.rf + "点</b>。<br>1試合あたり " + (Math.round(rec.rf / rec.gp * 10) / 10) + "点です。</div>");
-  var msg = rec.w > rec.l ? "勝ち越し！最高のシーズンでした" : rec.w === rec.l ? "五分の星。来年は勝ち越しを！" : "悔しさは来年へのエネルギーに！";
-  add('<div class="st-kicker">そして成績は…</div><div class="st-big">' + rec.w + "勝" + rec.l + "敗" + (rec.t ? "<br>" + rec.t + "分" : "") + "</div>"
-    + '<div class="st-text">' + msg + "</div>" + (rec.pct != null ? '<div class="st-small">勝率 ' + fmtRate(rec.pct) + "</div>" : ""));
+  var add = function (h, fx) { S.push({ h: h, fx: fx || "" }); };
+  add(stEmoji("⚾") + '<div class="st-kicker">' + esc(year) + " WRAPPED</div>" + '<div class="st-name">' + esc(year) + "年の<br>" + team + "、<br>振り返ります</div>" + '<div class="st-small">タップで次へ ›</div>');
+  add('<div class="st-kicker">今年の試合数は</div><div class="st-big">' + stCount(rec.gp) + '<span class="st-unit">試合</span></div>'
+    + '<div class="st-small">取った点は合計 <b>' + stCount(rec.rf) + "点</b><br>1試合平均 " + (Math.round(rec.rf / rec.gp * 10) / 10) + "点</div>");
+  var msg = rec.w > rec.l ? "勝ち越し！" : rec.w === rec.l ? "五分でした" : "来年は巻き返しましょう";
+  var dots = games.map(function (g, k) { var r = gameResult(g); return '<i class="' + (r === "W" ? "w" : r === "L" ? "l" : "") + '" style="animation-delay:' + (0.5 + k * 0.08).toFixed(2) + 's"></i>'; }).join("");
+  add('<div class="st-kicker">成績は…</div><div class="st-big">' + stCount(rec.w) + "勝" + stCount(rec.l) + "敗" + (rec.t ? stCount(rec.t) + "分" : "") + "</div>"
+    + '<div class="st-dots">' + dots + "</div>"
+    + '<div class="st-text">' + msg + "</div>" + (rec.pct != null ? '<div class="st-small">勝率 ' + fmtRate(rec.pct) + "</div>" : ""), rec.w > rec.l ? "confetti" : "");
   var streak = 0, cur = 0;
   games.forEach(function (g) { var r = gameResult(g); if (r === "W") { cur++; if (cur > streak) streak = cur; } else if (r === "L") cur = 0; });
-  if (streak >= 2) add('<div class="st-kicker">いちばん勢いがあったのは</div><div class="st-big">' + streak + '</div><div class="st-text">連勝！</div>');
+  if (streak >= 2) add(stEmoji("🔥") + '<div class="st-kicker">最長連勝は</div><div class="st-big">' + stCount(streak) + '<span class="st-unit">連勝</span></div>');
   var most = games.slice().sort(function (a, b) { return gameTotals(b).us - gameTotals(a).us; })[0], mt = gameTotals(most);
-  add('<div class="st-kicker">打線が爆発した日</div><div class="st-big">' + mt.us + '<span style="font-size:.45em">点</span></div>'
-    + '<div class="st-text">' + esc(fmtDate(most.date).slice(5)) + " " + esc(most.opponent || "相手") + "戦</div>" + '<div class="st-small">' + mt.us + " - " + mt.them + " で" + (gameResult(most) === "W" ? "大勝！" : gameResult(most) === "L" ? "…それでも負け！" : "引き分け") + "</div>");
-  /* 悪夢のイニング */
+  add(stEmoji("💥") + '<div class="st-kicker">いちばん点を取った試合</div><div class="st-big">' + stCount(mt.us) + '<span class="st-unit">点</span></div>'
+    + '<div class="st-text">' + esc(fmtDate(most.date).slice(5)) + " " + esc(most.opponent || "相手") + "戦</div>" + '<div class="st-small">' + mt.us + " - " + mt.them + (gameResult(most) === "W" ? " で勝ち" : gameResult(most) === "L" ? " …で負け" : " で引き分け") + "</div>", "shake");
   var bigThem = null;
   games.forEach(function (g) {
     var theirs = (g.venue === "away" ? (g.innings || {}).bottom : (g.innings || {}).top) || [];
     theirs.forEach(function (v, i) { if (!bigThem || n0(v) > bigThem.v) bigThem = { v: n0(v), i: i, g: g }; });
   });
-  if (bigThem && bigThem.v >= 4) add('<div class="st-kicker">一方、忘れたい回もありました…</div><div class="st-big">' + bigThem.v + '<span style="font-size:.45em">失点</span></div>'
-    + '<div class="st-text">' + esc(fmtDate(bigThem.g.date).slice(5)) + " " + esc(bigThem.g.opponent || "相手") + "戦の" + (bigThem.i + 1) + "回</div><div class=\"st-small\">…はい、次いきましょう！</div>");
-  /* 珍記録 */
-  var so = rvTop(D.bat, "so", 3);
-  if (so) add('<div class="st-kicker">今年いちばんバットを振り抜いた人</div><div class="st-name">' + so.names + '</div><div class="st-text">三振 ' + so.v + "個</div>"
-    + '<div class="st-small">ナイススイング賞を贈ります 🌪️</div>');
-  /* タイトル */
+  if (bigThem && bigThem.v >= 4) add(stEmoji("😱") + '<div class="st-kicker">忘れたいあの回</div><div class="st-big">' + stCount(bigThem.v) + '<span class="st-unit">失点</span></div>'
+    + '<div class="st-text">' + esc(fmtDate(bigThem.g.date).slice(5)) + " " + esc(bigThem.g.opponent || "相手") + "戦の" + (bigThem.i + 1) + "回</div><div class=\"st-small\">…次いきます</div>");
+  /* 死球王 */
+  var hbp = rvTop(D.bat, "hbp", 2);
+  if (hbp) add(stEmoji("🩹") + '<div class="st-kicker">死球王</div><div class="st-name">' + (hbp.who.length > 3 ? hbp.names : hbp.who.map(stName).join("<br>")) + '</div><div class="st-text">死球 ' + stCount(hbp.v) + "個</div>"
+    + '<div class="st-small">痛いのによく塁に出てくれました</div>');
   var boards = computeTitleBoards(games).boards.filter(function (b) { return b.leaders.length; });
-  if (boards.length) add('<div class="st-kicker">今年のタイトルホルダー</div>'
-    + '<ul class="st-list">' + boards.map(function (b) {
-      var who = b.leaders.length > 3 ? b.leaders.length + "人" : b.leaders.map(function (r) { return esc(playerName(r.pid)); }).join("・");
-      return "<li>" + who + "<small>" + b.t.name + " " + esc(fmtTitleVal(b.t, b.leaders[0].v)) + "</small></li>";
+  if (boards.length) add('<div class="st-kicker">タイトル獲得者</div>'
+    + '<ul class="st-list">' + boards.map(function (b, k) {
+      var who = b.leaders.length > 3 ? b.leaders.length + "人" : b.leaders.map(function (r) { return stName(r.pid); }).join("・");
+      return '<li style="animation-delay:' + (0.4 + k * 0.18).toFixed(2) + 's">' + who + "<small>" + b.t.name + " " + esc(fmtTitleVal(b.t, b.leaders[0].v)) + "</small></li>";
     }).join("") + "</ul>");
-  /* 全試合出場 */
   var iron = Object.keys(D.appear).filter(function (pid) { return D.appear[pid] === games.length; });
-  if (games.length >= 3 && iron.length) add('<div class="st-kicker">' + games.length + "試合、ぜんぶ出た人</div>" + '<div class="st-name" style="font-size:' + (iron.length > 3 ? 30 : 42) + 'px">'
-    + iron.map(function (p) { return esc(playerName(p)); }).join("<br>") + '</div><div class="st-small">皆勤賞です。おつかれさまでした 🛡️</div>');
-  /* MVP 発表（もったいぶって2枚） */
+  if (games.length >= 3 && iron.length) add(stEmoji("🛡️") + '<div class="st-kicker">全' + games.length + "試合に出場</div>" + '<div class="st-name" style="font-size:' + (iron.length > 3 ? 30 : 42) + 'px">'
+    + iron.map(stName).join("<br>") + '</div><div class="st-small">皆勤賞！</div>');
   var mvp = computeMvpPoints(games);
   if (mvp[0]) {
-    add('<div class="st-kicker">いよいよ…</div><div class="st-name">' + esc(year) + "年の<br>シーズンMVPは</div>"
-      + (mvp[2] ? '<div class="st-small">3位 ' + esc(playerName(mvp[2].pid)) + "<br>2位 " + esc(playerName(mvp[1].pid)) + "</div>" : ""));
-    add('<div class="st-kicker">👑 SEASON MVP</div><div class="st-name" style="font-size:60px">' + esc(playerName(mvp[0].pid)) + "</div>"
-      + '<div class="st-text">' + esc(mvpLineShort(mvp[0])) + '</div><div class="st-small">おめでとうございます！🎉</div>');
+    add(stEmoji("🥁") + '<div class="st-kicker">最後に</div><div class="st-name">' + esc(year) + "年の<br>MVPは<span class=\"st-wait\">…</span></div>"
+      + (mvp[2] ? '<div class="st-small">3位 ' + stName(mvp[2].pid) + "<br>2位 " + stName(mvp[1].pid) + "</div>" : ""), "drum");
+    add('<div class="st-kicker">👑 SEASON MVP</div><div class="st-name st-mvp">' + stName(mvp[0].pid) + "</div>"
+      + '<div class="st-text">' + esc(mvpLineShort(mvp[0])) + '</div><div class="st-small">おめでとうございます！</div>', "confetti");
   }
-  /* あなたの1年（この端末で「自分」を選んでいるとき） */
   var me = getMyPlayerId();
   if (me && D.appear[me]) {
     var c = D.bat.get(me), pp = D.pit.get(me);
     var rank = mvp.map(function (r) { return r.pid; }).indexOf(me) + 1;
     var lines = [];
-    if (c && c.ab > 0) lines.push("<li>打率<small>" + fmtRate(c.h / c.ab) + "</small></li>", "<li>安打<small>" + c.h + "本</small></li>");
-    if (c && c.hr) lines.push("<li>本塁打<small>" + c.hr + "本</small></li>");
-    if (c && c.rbi) lines.push("<li>打点<small>" + c.rbi + "</small></li>");
+    if (c && c.ab > 0) lines.push("<li>打率<small>" + fmtRate(c.h / c.ab) + "</small></li>", "<li>安打<small>" + stCount(c.h) + "本</small></li>");
+    if (c && c.hr) lines.push("<li>本塁打<small>" + stCount(c.hr) + "本</small></li>");
+    if (c && c.rbi) lines.push("<li>打点<small>" + stCount(c.rbi) + "</small></li>");
     if (pp && pp.g) lines.push("<li>投手<small>" + pp.w + "勝" + pp.l + "敗</small></li>");
-    if (rank) lines.push("<li>チーム内の活躍度<small>" + rank + "位 / " + mvp.length + "人</small></li>");
-    add('<div class="st-kicker">ここからは、あなたの1年</div><div class="st-name">' + esc(playerName(me)) + '</div><div class="st-text">' + D.appear[me] + "試合に出場</div>"
+    if (rank) lines.push("<li>MVPポイント<small>" + rank + "位 / " + mvp.length + "人</small></li>");
+    lines = lines.map(function (l, k) { return l.replace("<li>", '<li style="animation-delay:' + (1.1 + k * 0.18).toFixed(2) + 's">'); });
+    add('<div class="st-kicker">ここからは あなたの1年</div><div class="st-name">' + esc(playerName(me)) + '</div><div class="st-text">' + stCount(D.appear[me]) + "試合に出場</div>"
       + '<ul class="st-list">' + lines.join("") + "</ul>");
     var bg = D.bestGame[me];
     if (bg) {
       var bb = (bg.g.batting || []).filter(function (x) { return x.playerId === me && n0(x.ab) + n0(x.bb) + n0(x.hbp) + n0(x.sac) + n0(x.sf) > 0; })[0];
       var bp = (bg.g.pitching || []).filter(function (x) { return x.playerId === me; })[0];
       var line = [bb ? battingSummaryLine(bb) : "", bp ? pitchingSummaryLine(bp) : ""].filter(Boolean).join("<br>");
-      add('<div class="st-kicker">あなたのベストゲーム</div><div class="st-name" style="font-size:36px">' + esc(fmtDate(bg.g.date).slice(5)) + "<br>" + esc(bg.g.opponent || "相手") + "戦</div>"
+      add(stEmoji("⭐") + '<div class="st-kicker">あなたのベストゲーム</div><div class="st-name" style="font-size:36px">' + esc(fmtDate(bg.g.date).slice(5)) + "<br>" + esc(bg.g.opponent || "相手") + "戦</div>"
         + '<div class="st-text">' + line + "</div>");
     }
   }
-  add('<div class="st-kicker">' + esc(year) + " WRAPPED</div><div class=\"st-name\">今年も一年<br>お疲れ様でした！</div>"
-    + '<div class="st-small">' + team + "のみなさん、ありがとうございました。<br>来シーズンも全員で勝ちにいきましょう！🍻</div>"
-    + (me ? "" : '<div class="st-small" style="font-size:12.5px;opacity:.7">※ 下の「自分」で自分を選ぶと、「あなたの1年」も見られます</div>'));
+  add(stEmoji("🍻") + '<div class="st-kicker">' + esc(year) + " WRAPPED</div><div class=\"st-name\">今年も一年<br>お疲れ様<br>でした！</div>"
+    + '<div class="st-small">来年もよろしくお願いします</div>'
+    + (me ? "" : '<div class="st-small" style="font-size:12.5px;opacity:.7">※ 下の「自分」で自分を選ぶと、「あなたの1年」も見られます</div>'), "confetti");
   return S;
+}
+/* めくった直後：数字を0から数え上げる */
+function storyAfterRender() {
+  if (!UI.story) return;
+  var reduce = false;
+  try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { /* ignore */ }
+  if (reduce) return;
+  document.querySelectorAll(".story .st-count").forEach(function (el) {
+    var to = Number(el.getAttribute("data-to")) || 0;
+    if (to <= 0) return;
+    var dur = Math.min(1400, 500 + to * 40), t0 = null, delay = 350;
+    el.textContent = "0";
+    var step = function (ts) {
+      if (!el.isConnected) return;
+      if (t0 === null) t0 = ts + delay;
+      var k = Math.max(0, Math.min(1, (ts - t0) / dur));
+      el.textContent = String(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) requestAnimationFrame(step);
+      else if (el.parentNode && el.closest(".st-big")) el.closest(".st-big").classList.add("st-pop");
+    };
+    requestAnimationFrame(step);
+  });
 }
 function renderStory() {
   if (!UI.story) return "";
   var S = buildStorySlides(UI.story.year), i = Math.min(UI.story.i, S.length - 1);
-  return '<div class="story" style="background:' + STORY_BG[i % STORY_BG.length] + '" role="dialog" aria-label="' + esc(UI.story.year) + '年の振り返り">'
+  var fx = S[i].fx || "";
+  return '<div class="story' + (fx ? " st-fx-" + fx : "") + '" style="background-image:' + STORY_BG[i % STORY_BG.length] + '" role="dialog" aria-label="' + esc(UI.story.year) + '年の振り返り">'
     + '<div class="story-bars">' + S.map(function (x, k) { return '<span class="' + (k < i ? "done" : k === i ? "on" : "") + '"></span>'; }).join("") + "</div>"
     + '<button type="button" class="story-close" data-action="story-close" aria-label="閉じる">×</button>'
     + '<button type="button" class="st-prev" data-action="story-prev" aria-label="前へ"></button>'
     + '<button type="button" class="st-next" data-action="story-next" aria-label="次へ"></button>'
+    + '<span class="st-orb st-orb1"></span><span class="st-orb st-orb2"></span>'
+    + (fx === "confetti" ? stConfetti() : "")
     + '<div class="st-body" key="' + i + '">' + S[i].h + "</div>"
     + '<div class="st-tap">' + (i + 1) + " / " + S.length + "　右をタップで次へ・左で前へ</div></div>";
 }
