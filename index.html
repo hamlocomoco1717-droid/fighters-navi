@@ -833,6 +833,7 @@ button.rv-item { cursor: pointer; }
 .st-emoji { font-size: 64px; line-height: 1; margin-bottom: 14px; animation-name: st-emoji !important; animation-duration: .8s !important; }
 @keyframes st-emoji { 0% { opacity: 0; transform: scale(.2) rotate(-30deg); } 60% { opacity: 1; transform: scale(1.25) rotate(10deg); } 100% { opacity: 1; transform: none; } }
 .st-unit { font-size: .42em; margin-left: 6px; }
+.st-big.st-best { font-family: inherit; font-size: 23px; line-height: 1.5; margin-top: 16px; }
 .st-big.st-pop { animation: st-popk .45s ease-out forwards !important; opacity: 1; }
 @keyframes st-popk { 0% { transform: scale(1); } 40% { transform: scale(1.12); text-shadow: 0 0 30px rgba(255, 255, 255, .6); } 100% { transform: scale(1); } }
 .st-dots { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; opacity: 1 !important; animation: none !important; }
@@ -4555,8 +4556,6 @@ function buildStorySlides(year) {
     + iron.map(stName).join("<br>") + '</div><div class="st-small">皆勤賞！</div>');
   /* タイトルを1つずつ発表（獲得者がいるものだけ） */
   var TITLE_ORDER = ["首位打者", "最多安打", "本塁打王", "打点王", "盗塁王", "最高出塁率", "最多勝", "最多奪三振"];
-  var TITLE_LEAD = { "首位打者": "いちばん打率が高かったのは", "最多安打": "いちばんヒットを打ったのは", "本塁打王": "いちばんホームランを打ったのは",
-    "打点王": "いちばん点をたたき出したのは", "盗塁王": "いちばん走ったのは", "最高出塁率": "いちばん塁に出たのは", "最多勝": "いちばん勝った投手は", "最多奪三振": "いちばん三振を取ったのは" };
   var boards = computeTitleBoards(games).boards.filter(function (b) { return b.leaders.length; });
   var myTitles = [];
   if (boards.length) add('<div class="st-kicker">ここからは</div><div class="st-name">' + esc(year) + "年の<br>タイトル発表</div>"
@@ -4573,10 +4572,27 @@ function buildStorySlides(year) {
       return r.rank + "位 " + stName(r.pid) + " " + esc(fmtTitleVal(t, r.v));
     }).join("<br>");
     add('<div class="st-kicker">' + esc(name) + "</div>"
-      + '<div class="st-small" style="margin-top:4px">' + TITLE_LEAD[name] + "…</div>"
       + '<div class="st-name st-mvp"' + (b.leaders.length > 1 ? ' style="font-size:' + (many ? 40 : 46) + 'px !important"' : "") + ">" + who + "</div>"
       + '<div class="st-big" style="font-size:56px">' + val + "</div>"
       + (others ? '<div class="st-small">' + others + "</div>" : ""), "confetti");
+  });
+  /* みんなのベストゲーム：出場の多い順に1人1枚 */
+  var bestLine = function (pid, g) {
+    var bb = (g.batting || []).filter(function (x) { return x.playerId === pid && n0(x.ab) + n0(x.bb) + n0(x.hbp) + n0(x.sac) + n0(x.sf) > 0; })[0];
+    var bp = (g.pitching || []).filter(function (x) { return x.playerId === pid; })[0];
+    return [bb ? battingSummaryLine(bb) : "", bp ? pitchingSummaryLine(bp) : ""].filter(Boolean);
+  };
+  var bestPids = Object.keys(D.bestGame).filter(function (pid) { return D.bestGame[pid].pts > 0 && bestLine(pid, D.bestGame[pid].g).length; })
+    .sort(function (a, b) { return D.appear[b] - D.appear[a]; });
+  if (bestPids.length) add('<div class="st-kicker">ここからは</div><div class="st-name">みんなの<br>ベストゲーム</div>'
+    + '<div class="st-small">' + bestPids.length + "人分</div>", "drum");
+  bestPids.forEach(function (pid) {
+    var g = D.bestGame[pid].g, gt = gameTotals(g), r = gameResult(g);
+    add('<div class="st-kicker">ベストゲーム</div>'
+      + '<div class="st-name st-mvp" style="font-size:52px !important">' + stName(pid) + "</div>"
+      + '<div class="st-text">' + esc(fmtDate(g.date).slice(5)) + " " + esc(g.opponent || "相手") + "戦<br>"
+        + '<span style="opacity:.8;font-size:.8em">' + gt.us + " - " + gt.them + (r === "W" ? " 勝ち" : r === "L" ? " 負け" : " 引き分け") + "</span></div>"
+      + '<div class="st-big st-best">' + bestLine(pid, g).map(esc).join("<br>") + "</div>");
   });
   var me = getMyPlayerId();
   if (me && D.appear[me]) {
@@ -4590,14 +4606,6 @@ function buildStorySlides(year) {
     lines = lines.map(function (l, k) { return l.replace("<li>", '<li style="animation-delay:' + (1.1 + k * 0.18).toFixed(2) + 's">'); });
     add('<div class="st-kicker">ここからは あなたの1年</div><div class="st-name">' + esc(playerName(me)) + '</div><div class="st-text">' + stCount(D.appear[me]) + "試合に出場</div>"
       + '<ul class="st-list">' + lines.join("") + "</ul>");
-    var bg = D.bestGame[me];
-    if (bg) {
-      var bb = (bg.g.batting || []).filter(function (x) { return x.playerId === me && n0(x.ab) + n0(x.bb) + n0(x.hbp) + n0(x.sac) + n0(x.sf) > 0; })[0];
-      var bp = (bg.g.pitching || []).filter(function (x) { return x.playerId === me; })[0];
-      var line = [bb ? battingSummaryLine(bb) : "", bp ? pitchingSummaryLine(bp) : ""].filter(Boolean).join("<br>");
-      add('<div class="st-kicker">あなたのベストゲーム</div><div class="st-name" style="font-size:36px">' + esc(fmtDate(bg.g.date).slice(5)) + "<br>" + esc(bg.g.opponent || "相手") + "戦</div>"
-        + '<div class="st-text">' + line + "</div>");
-    }
   }
   add('<div class="st-kicker">' + esc(year) + " WRAPPED</div><div class=\"st-name\">今年も一年<br>お疲れ様<br>でした！</div>"
     + '<div class="st-small">来年もよろしくお願いします</div>'
