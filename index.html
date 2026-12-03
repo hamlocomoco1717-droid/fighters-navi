@@ -4600,7 +4600,7 @@ function salaryComment(pid, prev, next, cur, old, team) {
   else if (tag === "減額制限超え") praise = "減額制限（" + limit + "%）を超える提示になったが、復活を信じている";
   else if (tag === "ダウン") praise = "来季は巻き返しを期待している";
   else if (tag === "現状維持") praise = "もう一段上の数字を期待している";
-  var fewGames = ask.indexOf("試合に出る") === 0;
+  var fewGames = ask.indexOf("試合に出る") >= 0;
   if (fewGames && cls === "up") praise = "出た試合ではしっかり結果を残した";
   var req = [praise, ask].filter(Boolean).join("。");
   return { tag: tag, cls: cls, stats: why.slice(0, 3).join("・"), text: req || "来季も期待している" };
