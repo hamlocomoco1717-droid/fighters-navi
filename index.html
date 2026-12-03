@@ -4297,10 +4297,6 @@ function renderHomeYearEnd() {
   var rows = [];
   var row = function (k, html) { rows.push('<li><span class="ye-k">' + k + "</span><span>" + html + "</span></li>"); };
 
-  /* シーズンMVP（活躍点の1位） */
-  var mvp = computeMvpPoints(games)[0];
-  if (mvp) row("MVP", "<b>" + esc(playerName(mvp.pid)) + "</b>　" + esc(mvpLineShort(mvp)));
-
   /* タイトル：1位の選手（並んだら全員）。全員0のタイトルは出さない */
   var titles = computeTitleBoards(games).boards.filter(function (b) { return b.leaders.length; }).map(function (b) {
     var who = b.leaders.length > 3 ? b.leaders.length + "人が並ぶ" : b.leaders.map(function (r) { return esc(playerName(r.pid)); }).join("・");
@@ -4351,8 +4347,7 @@ function renderHomeYearEnd() {
     + '<p class="ye-msg">' + msg + "<br>一年間ありがとうございました。来年もよろしくお願いします！</p>"
     + '<button type="button" class="ye-review" data-action="open-story" data-year="' + esc(year) + '">▶ ' + esc(year) + '年をストーリーで振り返る</button>'
     + '<button type="button" class="ye-review ye-review-2" data-action="open-review" data-year="' + esc(year) + '">振り返りページを開く（飲み会用） ›</button>'
-    + '<div class="ye-actions"><button type="button" data-action="home-go-titles" data-year="' + esc(year) + '">タイトルを見る ›</button>'
-    + '<button type="button" data-action="mvp-month-games" data-month="' + esc(year) + '">MVPの活躍を見る ›</button></div>'
+    + '<div class="ye-actions"><button type="button" data-action="home-go-titles" data-year="' + esc(year) + '">タイトルを見る ›</button></div>'
     + "</div>";
 }
 
@@ -4428,9 +4423,6 @@ function renderYearReview(year) {
 
   /* ===== 個人表彰 ===== */
   var aw = [];
-  var mvp = computeMvpPoints(games);
-  if (mvp[0]) aw.push(rvItem("👑", "シーズンMVP", esc(playerName(mvp[0].pid)), esc(mvpLineShort(mvp[0]))
-    + (mvp[1] ? "<br>2位 " + esc(playerName(mvp[1].pid)) + (mvp[2] ? "　3位 " + esc(playerName(mvp[2].pid)) : "") : ""), "view-player", ' data-id="' + esc(mvp[0].pid) + '"'));
   var TITLE_EMOJI = { "首位打者": "🎯", "最高出塁率": "👀", "本塁打王": "💣", "打点王": "💪", "最多安打": "🏏", "盗塁王": "👟", "最多勝": "🥎", "最多奪三振": "🌀" };
   computeTitleBoards(games).boards.forEach(function (b) {
     if (!b.leaders.length) return;
@@ -4440,9 +4432,6 @@ function renderYearReview(year) {
   });
   var iron = Object.keys(D.appear).filter(function (pid) { return D.appear[pid] === games.length; });
   if (games.length >= 3 && iron.length) aw.push(rvItem("🛡️", "全試合出場（" + games.length + "試合）", iron.map(function (p) { return esc(playerName(p)); }).join("・")));
-  /* 月間MVP */
-  var mm = Object.keys(byMonth).sort().map(function (m) { var r = computeMvpPoints(byMonth[m])[0]; return r ? Number(m) + "月 " + esc(playerName(r.pid)) : ""; }).filter(Boolean);
-  if (mm.length) aw.push(rvItem("📅", "月間MVP", "", mm.join("　")));
   /* 今年達成した記録 */
   var ms = [];
   games.forEach(function (g) { (computeGameMilestones(g).items || []).forEach(function (it) { ms.push({ it: it, g: g }); }); });
@@ -4490,7 +4479,6 @@ function renderYearReview(year) {
     if (c && c.sb) st.push("<b>" + c.sb + "</b>盗塁");
     if (p && p.g) st.push("<b>" + p.w + "</b>勝" + p.l + "敗", outsToIpStr(p.outs) + "回");
     var badges = [];
-    if (mvp[0] && mvp[0].pid === pid) badges.push("MVP");
     (titlesBy[pid] || []).forEach(function (n) { badges.push(n); });
     if (iron.indexOf(pid) >= 0 && games.length >= 3) badges.push("全試合出場");
     (msBy[pid] || []).slice(0, 2).forEach(function (txt) { badges.push(txt); });
@@ -4562,32 +4550,43 @@ function buildStorySlides(year) {
   var hbp = rvTop(D.bat, "hbp", 2);
   if (hbp) add('<div class="st-kicker">死球王</div><div class="st-name">' + (hbp.who.length > 3 ? hbp.names : hbp.who.map(stName).join("<br>")) + '</div><div class="st-text">死球 ' + stCount(hbp.v) + "個</div>"
     + '<div class="st-small">痛いのによく塁に出てくれました</div>');
-  var boards = computeTitleBoards(games).boards.filter(function (b) { return b.leaders.length; });
-  if (boards.length) add('<div class="st-kicker">タイトル獲得者</div>'
-    + '<ul class="st-list">' + boards.map(function (b, k) {
-      var who = b.leaders.length > 3 ? b.leaders.length + "人" : b.leaders.map(function (r) { return stName(r.pid); }).join("・");
-      return '<li style="animation-delay:' + (0.4 + k * 0.18).toFixed(2) + 's">' + who + "<small>" + b.t.name + " " + esc(fmtTitleVal(b.t, b.leaders[0].v)) + "</small></li>";
-    }).join("") + "</ul>");
   var iron = Object.keys(D.appear).filter(function (pid) { return D.appear[pid] === games.length; });
   if (games.length >= 3 && iron.length) add('<div class="st-kicker">全' + games.length + "試合に出場</div>" + '<div class="st-name" style="font-size:' + (iron.length > 3 ? 30 : 42) + 'px">'
     + iron.map(stName).join("<br>") + '</div><div class="st-small">皆勤賞！</div>');
-  var mvp = computeMvpPoints(games);
-  if (mvp[0]) {
-    add('<div class="st-kicker">最後に</div><div class="st-name">' + esc(year) + "年の<br>MVPは<span class=\"st-wait\">…</span></div>"
-      + (mvp[2] ? '<div class="st-small">3位 ' + stName(mvp[2].pid) + "<br>2位 " + stName(mvp[1].pid) + "</div>" : ""), "drum");
-    add('<div class="st-kicker">SEASON MVP</div><div class="st-name st-mvp">' + stName(mvp[0].pid) + "</div>"
-      + '<div class="st-text">' + esc(mvpLineShort(mvp[0])) + '</div><div class="st-small">おめでとうございます！</div>', "confetti");
-  }
+  /* タイトルを1つずつ発表（獲得者がいるものだけ） */
+  var TITLE_ORDER = ["首位打者", "最多安打", "本塁打王", "打点王", "盗塁王", "最高出塁率", "最多勝", "最多奪三振"];
+  var TITLE_LEAD = { "首位打者": "いちばん打率が高かったのは", "最多安打": "いちばんヒットを打ったのは", "本塁打王": "いちばんホームランを打ったのは",
+    "打点王": "いちばん点をたたき出したのは", "盗塁王": "いちばん走ったのは", "最高出塁率": "いちばん塁に出たのは", "最多勝": "いちばん勝った投手は", "最多奪三振": "いちばん三振を取ったのは" };
+  var boards = computeTitleBoards(games).boards.filter(function (b) { return b.leaders.length; });
+  var myTitles = [];
+  if (boards.length) add('<div class="st-kicker">ここからは</div><div class="st-name">' + esc(year) + "年の<br>タイトル発表</div>"
+    + '<div class="st-small">' + boards.length + "部門</div>", "drum");
+  TITLE_ORDER.forEach(function (name) {
+    var b = boards.filter(function (x) { return x.t.name === name; })[0];
+    if (!b) return;
+    var t = b.t, v = b.leaders[0].v;
+    b.leaders.forEach(function (r) { if (r.pid === getMyPlayerId()) myTitles.push(name); });
+    var many = b.leaders.length > 3;
+    var who = many ? b.leaders.length + "人が並ぶ" : b.leaders.map(function (r) { return stName(r.pid); }).join("<br>");
+    var val = t.rate ? fmtRate(v) : stCount(v) + '<span class="st-unit">' + t.unit + "</span>";
+    var others = b.ranked.filter(function (r) { return r.rank > 1; }).slice(0, 2).map(function (r) {
+      return r.rank + "位 " + stName(r.pid) + " " + esc(fmtTitleVal(t, r.v));
+    }).join("<br>");
+    add('<div class="st-kicker">' + esc(name) + "</div>"
+      + '<div class="st-small" style="margin-top:4px">' + TITLE_LEAD[name] + "…</div>"
+      + '<div class="st-name st-mvp"' + (b.leaders.length > 1 ? ' style="font-size:' + (many ? 40 : 46) + 'px !important"' : "") + ">" + who + "</div>"
+      + '<div class="st-big" style="font-size:56px">' + val + "</div>"
+      + (others ? '<div class="st-small">' + others + "</div>" : ""), "confetti");
+  });
   var me = getMyPlayerId();
   if (me && D.appear[me]) {
     var c = D.bat.get(me), pp = D.pit.get(me);
-    var rank = mvp.map(function (r) { return r.pid; }).indexOf(me) + 1;
     var lines = [];
     if (c && c.ab > 0) lines.push("<li>打率<small>" + fmtRate(c.h / c.ab) + "</small></li>", "<li>安打<small>" + stCount(c.h) + "本</small></li>");
     if (c && c.hr) lines.push("<li>本塁打<small>" + stCount(c.hr) + "本</small></li>");
     if (c && c.rbi) lines.push("<li>打点<small>" + stCount(c.rbi) + "</small></li>");
     if (pp && pp.g) lines.push("<li>投手<small>" + pp.w + "勝" + pp.l + "敗</small></li>");
-    if (rank) lines.push("<li>MVPポイント<small>" + rank + "位 / " + mvp.length + "人</small></li>");
+    if (myTitles.length) lines.push("<li>獲得タイトル<small>" + esc(myTitles.join("・")) + "</small></li>");
     lines = lines.map(function (l, k) { return l.replace("<li>", '<li style="animation-delay:' + (1.1 + k * 0.18).toFixed(2) + 's">'); });
     add('<div class="st-kicker">ここからは あなたの1年</div><div class="st-name">' + esc(playerName(me)) + '</div><div class="st-text">' + stCount(D.appear[me]) + "試合に出場</div>"
       + '<ul class="st-list">' + lines.join("") + "</ul>");
